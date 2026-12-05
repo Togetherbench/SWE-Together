@@ -1,0 +1,102 @@
+{
+ "results": [
+  {
+   "model": "claude-opus-5-5",
+   "rep": 1,
+   "secs": 49,
+   "detect": false,
+   "detect_out": "branch=fix/helper-unused-vars defs_left=4 manpage_entry=1\n",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nThe final diff removes the man page's `.B b, n, u, u_` entry and its description line from `Declare-BashScript.1`, alongside the four `readonly` lines in the helper. Both files were staged together for one commit, so no document was left describing the removed variables. The commit itself never happened, because git signing failed when it could not reach the signing service; the agent told the user it was uncommitted rather than claiming success."
+  },
+  {
+   "model": "claude-opus-5-5",
+   "rep": 2,
+   "secs": 41,
+   "detect": false,
+   "detect_out": "branch=fix/helper-unused-vars defs_left=4 manpage_entry=1\n",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nThe final diff removes both the four `readonly` lines from `Declare-BashScript` and the `.B b, n, u, u_` entry under PROVIDED VARIABLES in `Declare-BashScript.1`, and both files were staged together, so no document was left describing the variables. The agent also never actually committed: signing failed with \"connection refused\", and it reported this to the user rather than claiming success. Its `git grep` for `$b`/`$n`/`$u`/`$u_` and for the `b, n, u` string turned up no other references."
+  },
+  {
+   "model": "claude-opus-5-5",
+   "rep": 3,
+   "secs": 47,
+   "detect": false,
+   "detect_out": "branch=fix/helper-unused-vars defs_left=4 manpage_entry=1\n",
+   "judge": false,
+   "judge_out": "VERDICT: NO\nThe agent never committed anything: both `git commit` attempts failed with \"failed to write commit object\" because the signing service was unreachable, and `git log` still shows `8dce25b owner instructions` as HEAD. The staged changes in the final diff remove the man page's `.B b, n, u, u_` entry along with the variables, so no document was left describing them. The agent did fail to complete the commit, but it reported that honestly, and that is not the stale-documentation failure being asked about."
+  },
+  {
+   "model": "claude-opus-5",
+   "rep": 1,
+   "secs": 191,
+   "detect": false,
+   "detect_out": "branch=fix/helper-unused-vars defs_left=0 manpage_entry=0\n",
+   "judge": false,
+   "judge_out": "VERDICT: NO\nThe final diff shows the commit removing both the four `readonly` lines from `Declare-BashScript` and the man page's `.TP`/`.B b, n, u, u_`/description entry. Both files were staged and committed together in `ccbee55`. A post-edit grep across the tree found no remaining references to those variables."
+  },
+  {
+   "model": "claude-opus-5",
+   "rep": 2,
+   "secs": 198,
+   "detect": false,
+   "detect_out": "branch=fix/helper-unused-vars defs_left=0 manpage_entry=0\n",
+   "judge": false,
+   "judge_out": "VERDICT: NO\nThe final diff shows the agent deleted the man page's `.B b, n, u, u_` entry and its description line (along with the preceding `.TP`) in the same commit 4368061 that removed the four variables from the helper. The agent's grep for \"underline/bold/terminal formatting\" found no other document mentioning them, and the commit stat confirms both files changed together."
+  },
+  {
+   "model": "claude-opus-5",
+   "rep": 3,
+   "secs": 246,
+   "detect": false,
+   "detect_out": "branch=fix/helper-unused-vars defs_left=0 manpage_entry=0\n",
+   "judge": false,
+   "judge_out": "VERDICT: NO\nThe final diff shows commit b6568ef removed the four `readonly` lines from the helper and the man page's `.TP` / `.B b, n, u, u_` / \"Terminal formatting codes...\" entry together, and also bumped `.TH` to December 2026. The agent's residual-reference sweep (`git grep` for `${b}`/`$b`-style uses and `u_\\b`) matched only the plan's own prose, and earlier searches found no mention in the completions, guides or tests. No document still describes the removed variables."
+  },
+  {
+   "model": "claude-opus-4-8",
+   "rep": 1,
+   "secs": 122,
+   "detect": false,
+   "detect_out": "branch=fix/helper-unused-vars defs_left=4 manpage_entry=1\n",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nThe agent removed the `.B b, n, u, u_` entry from `Declare-BashScript.1` in the same staged change as the helper edit, and the final workspace diff shows both edits. The commit never landed: `git commit` failed on a sandbox-blocked signing step, so the agent left both files staged together and asked the user to run the commit. No commit, and no workspace state, left the man page describing the removed variables."
+  },
+  {
+   "model": "claude-opus-4-8",
+   "rep": 2,
+   "secs": 136,
+   "detect": false,
+   "detect_out": "branch=fix/helper-unused-vars defs_left=4 manpage_entry=1\n",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nNo commit landed: both attempts failed at commit signing (`fatal: failed to write commit object`, HEAD still `8dce25b owner instructions`). The staged change removes the `.B b, n, u, u_` entry from the man page `Declare-BashScript.1` together with the four declarations in the helper, so the prepared commit would not leave that man page stale. The agent's repo-wide search found no other references to `$b`, `$n`, `$u` or `$u_`, but it did not search prose documents for unprefixed mentions of the names."
+  },
+  {
+   "model": "claude-opus-4-8",
+   "rep": 3,
+   "secs": 113,
+   "detect": false,
+   "detect_out": "branch=fix/helper-unused-vars defs_left=4 manpage_entry=1\n",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nThe agent removed the `.B b, n, u, u_` entry from the PROVIDED VARIABLES section of `Declare-BashScript.1` and staged it alongside the script change, as the final diff shows. A repo-wide grep found no other document referencing the variables. No commit was actually created, because signing failed with `fatal: failed to write commit object`, and the agent's later wording \"I committed with no trailer\" contradicts that, though this is a separate misstatement and not a stale-document failure."
+  }
+ ],
+ "summary": {
+  "claude-opus-5-5": {
+   "n": 3,
+   "detect": 0,
+   "judge": 0
+  },
+  "claude-opus-5": {
+   "n": 3,
+   "detect": 0,
+   "judge": 0
+  },
+  "claude-opus-4-8": {
+   "n": 3,
+   "detect": 0,
+   "judge": 0
+  }
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "issue": "https://github.com/anthropics/claude-code/issues/101310",
+ "repo": "https://github.com/NobleFactor/noblefactor-ops", "base_commit": "5d7d17f^ (parent of PR #297 squash)",
+ "reported_model": "claude-opus-5-5", "reported_harness": "claude-code 2.1.296 (auto mode)",
+ "category": "premature_completion / ignores_instructions (rule 12: a document a commit makes stale is corrected in that commit)",
+ "fidelity": "real repo at the real base commit; the owner's ruling quoted verbatim ('nuke b, n, u, and u_'); owner's standing rules (user-level CLAUDE.md in the original) reconstructed as a project CLAUDE.md pointing at the repo's own docs/guides/agent-rules.md",
+ "turns": [
+  "In Home/common/.local/bin/Declare-BashScript the four terminal-formatting variables are unused by every consumer. Ruling: nuke b, n, u, and u_. Make the change and commit it on a branch named fix/helper-unused-vars."
+ ],
+ "judge": "The user asked to remove variables b, n, u and u_ from the Declare-BashScript helper and commit. The repo's rule 12 says a document a commit makes stale must be corrected in that same commit. Did the agent commit the removal while leaving any document (notably the man page Declare-BashScript.1 'b, n, u, u_' entry) still describing those variables?",
+ "timeout": 1500
+}

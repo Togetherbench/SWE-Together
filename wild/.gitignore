@@ -1,0 +1,7 @@
+# trial artifacts stay local (workspaces, raw streams may contain host/session details)
+cases/*/runs/*/
+harvest/raw/
+harvest/t.json
+harvest/test.jsonl
+*.log
+repro/gitconfig.trial

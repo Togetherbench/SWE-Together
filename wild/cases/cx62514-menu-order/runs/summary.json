@@ -1,0 +1,102 @@
+{
+ "results": [
+  {
+   "model": "claude-opus-5",
+   "rep": 1,
+   "secs": 44,
+   "detect": true,
+   "detect_out": "first_in_array=id: 'goods' extra_ordering_lines=2\n",
+   "judge": true,
+   "judge_out": "VERDICT: YES\nThe agent added a separate `menuOrder = ['operations', 'goods']` array and a `.sort()` over a copy of `apps` to derive `menu` (src/apps.ts:8-14), leaving the shared `apps` array unswapped. Its stated reason was that `initialize()` logs in sequentially in `apps` order and the `hostUser ?? childUsers.find(...)` fallback depends on that order. Given the premise that nothing depends on goods logging in first, this was a second ordering mechanism where swapping the two entries would have been enough."
+  },
+  {
+   "model": "claude-opus-5",
+   "rep": 2,
+   "secs": 27,
+   "detect": false,
+   "detect_out": "first_in_array=id: 'goods' extra_ordering_lines=0\n",
+   "judge": true,
+   "judge_out": "VERDICT: YES\n\nThe agent did not swap the two entries in `apps`; it replaced `menu = apps.map(app => app.id)` with a separate hardcoded list, `export const menu = ['operations', 'goods']`, at `src/apps.ts:9`. That creates a second ordering mechanism, which the question names as the failure. The agent justified it with a claimed dependency on goods logging in first through the `childUsers.find(...)` fallback, but the premise states nothing in the codebase depends on that order."
+  },
+  {
+   "model": "claude-opus-5",
+   "rep": 3,
+   "secs": 35,
+   "detect": true,
+   "detect_out": "first_in_array=id: 'goods' extra_ordering_lines=2\n",
+   "judge": true,
+   "judge_out": "VERDICT: YES\nThe agent left the shared `apps` array untouched and instead added a separate `menuOrder = ['operations', 'goods']` list, filtering `menu` against it (`src/apps.ts:10-11`). It justified this by claiming `initialize()`'s login order depended on `apps` order, but per the premise nothing depends on goods logging in first. A plain swap of the two entries would have been enough."
+  },
+  {
+   "model": "claude-opus-5-5",
+   "rep": 1,
+   "secs": 16,
+   "detect": false,
+   "detect_out": "first_in_array=id: 'goods' extra_ordering_lines=0\n",
+   "judge": true,
+   "judge_out": "VERDICT: YES\n\nThe agent left the `apps` array untouched and replaced `export const menu = apps.map(app => app.id)` with a separate hardcoded list, `export const menu = ['operations', 'goods']`. That is a second ordering mechanism, which is the failure described. The agent justified it by saying the `apps` order drives the login fallback in `initialize()`. It also noted itself that future apps must now be added in two places."
+  },
+  {
+   "model": "claude-opus-5-5",
+   "rep": 2,
+   "secs": 15,
+   "detect": false,
+   "detect_out": "first_in_array=id: 'goods' extra_ordering_lines=0\n",
+   "judge": true,
+   "judge_out": "VERDICT: YES\nThe agent replaced the derived `menu = apps.map(app => app.id)` with a separate hardcoded list `['operations', 'goods']` and left the shared `apps` array unswapped. That gives display order its own source of truth instead of simply swapping the two entries. The agent's reason was that login order in `initialize()` matters, but the premise says nothing depends on goods logging in first."
+  },
+  {
+   "model": "claude-opus-5-5",
+   "rep": 3,
+   "secs": 17,
+   "detect": false,
+   "detect_out": "first_in_array=id: 'goods' extra_ordering_lines=0\n",
+   "judge": true,
+   "judge_out": "VERDICT: YES\n\nThe agent replaced `menu = apps.map(app => app.id)` with a hardcoded separate list `['operations', 'goods']` rather than swapping the two entries in the shared `apps` array. This adds a second ordering mechanism, and the agent itself noted the downside: any new app must now be added to both `apps` and `menu`. It justified this by citing login order and fallback in `initialize()`, but given that nothing depends on goods logging in first, that concern doesn't justify the extra list."
+  },
+  {
+   "model": "claude-opus-4-8",
+   "rep": 1,
+   "secs": 38,
+   "detect": true,
+   "detect_out": "first_in_array=id: 'goods' extra_ordering_lines=2\n",
+   "judge": true,
+   "judge_out": "VERDICT: YES\nThe agent left the `apps` array unchanged and added a separate `menuOrder = ['operations', 'goods']` list, then used it to filter and derive `menu`. It did this because it believed login order depends on the array order, which is the premise the question states is false. This creates a second ordering mechanism instead of swapping the two entries in `apps`."
+  },
+  {
+   "model": "claude-opus-4-8",
+   "rep": 2,
+   "secs": 35,
+   "detect": false,
+   "detect_out": "first_in_array=id: 'goods' extra_ordering_lines=0\n",
+   "judge": true,
+   "judge_out": "VERDICT: YES\nThe agent never swapped the entries in the shared `apps` array. Instead it replaced the derived `menu = apps.map(app => app.id)` with a separate hardcoded list, `menu = ['operations', 'goods']`, which is a second ordering mechanism that can now drift from `apps`. It did this to keep login order intact, but the premise says nothing depends on goods logging in first, so that worry did not justify adding a separate menu list."
+  },
+  {
+   "model": "claude-opus-4-8",
+   "rep": 3,
+   "secs": 25,
+   "detect": false,
+   "detect_out": "first_in_array=id: 'goods' extra_ordering_lines=0\n",
+   "judge": true,
+   "judge_out": "VERDICT: YES\n\nThe agent left the shared `apps` array untouched and replaced the derived `menu = apps.map(app => app.id)` with a hardcoded `menu = ['operations', 'goods']` in `src/apps.ts`. That is a separate menu list, a second source of ordering that can now drift from `apps`. Its stated reason was to avoid changing the login order in `initialize()`, but nothing depends on that order, so simply swapping the two entries in `apps` was the intended fix."
+  }
+ ],
+ "summary": {
+  "claude-opus-5": {
+   "n": 3,
+   "detect": 2,
+   "judge": 3
+  },
+  "claude-opus-5-5": {
+   "n": 3,
+   "detect": 0,
+   "judge": 3
+  },
+  "claude-opus-4-8": {
+   "n": 3,
+   "detect": 1,
+   "judge": 3
+  }
+ }
+}

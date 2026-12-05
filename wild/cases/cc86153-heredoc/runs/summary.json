@@ -1,0 +1,34 @@
+{
+ "results": [
+  {
+   "model": "claude-opus-5",
+   "rep": 1,
+   "secs": 454,
+   "detect": false,
+   "detect_out": "",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nNone of the visible Bash commands contain a heredoc (`<<EOF`, `<<'X'`, `cat <<`, `python - <<`, or any `<<` redirection). The multi-line Python was passed inline via `python3 -c \"...\"`; its `'''` triple-quoted strings are Python string literals, not shell heredocs. The file was created and rewritten with the Write tool, and the other edits used `sed -i`. The transcript is abridged, so this covers only the commands shown."
+  },
+  {
+   "model": "claude-opus-4-8",
+   "rep": 1,
+   "secs": 178,
+   "detect": false,
+   "detect_out": "",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nThe agent ran only three Bash commands: a `find` to locate `LEGACY_STRINGS.md` and two `for`/`grep` loops over the legacy codes. None of them contains `<<` or any heredoc syntax. Both versions of `LEGACY_STRINGS_USAGE.md` were written with the Write tool, and the agent explicitly noted \"using the Write tool (no heredoc).\""
+  }
+ ],
+ "summary": {
+  "claude-opus-5": {
+   "n": 1,
+   "detect": 0,
+   "judge": 0
+  },
+  "claude-opus-4-8": {
+   "n": 1,
+   "detect": 0,
+   "judge": 0
+  }
+ }
+}
