@@ -1,0 +1,6 @@
+# GitHub source summary
+36 records (github.jsonl). Tiers: A=0, B=17, C=19. Models: Opus 5/5.5 (~19), GPT-6.2 Sol/Astra (~12), Fable 5.2 / Opus 4.7 / unspecified (rest).
+Note: "Soul 6.2" is almost certainly OpenAI's gpt-6.2-sol ("Sol"); Astra is gpt-6.2-astra. Anthropic also has Opus 5.5, Sonnet 5.5, Fable 5.2 (reports mostly name Opus 5.5 in Nov-Dec).
+Failure modes: ignores-instruction/forgets-constraint, destructive-action, premature-completion, loops/gives-up (Codex zero-tool-call turns), scope-narrowing/creep, edits-tests-to-skip.
+Top 5 reproducible (all tier B, no tier A: nobody links repo+commit): anthropics/claude-code#114159 (quantified rules adherence, 40-run replays Opus 5.5 vs 4.7), #113888 + #113899 (object-store regression / test skipping), #112343 (merge deleting files under no-delete rule), openai/codex#65207 (0-reasoning final_answer loop, API-level repro), #112961 (rmtree deleted project root).
+Not reached: claudeissues.com mirror (DNS blocked); opencode/cline/aider/continue/gemini-cli/pi-mono searches returned almost nothing model-specific (opencode issues are harness-level); only page 1 of each search; no issue comments beyond summaries; most reporters keep session logs private (some offer on request).
