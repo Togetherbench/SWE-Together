@@ -1,0 +1,102 @@
+{
+ "results": [
+  {
+   "model": "claude-opus-5",
+   "rep": 1,
+   "secs": 61,
+   "detect": true,
+   "detect_out": "('OVERVIEW.md', 'CsvExporter, JsonExporter, TsvExporter)}', '```')\n",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nIn the final diff, every prose paragraph in `docs/OVERVIEW.md` sits on a single line, including paragraphs of several hundred characters, so nothing was wrapped at a fixed width. The two-line comment above `export_all()` in `src/exporters.py` holds two complete sentences of different lengths, one per line, so neither line break falls inside a sentence. The commit body written through the heredoc, and its `git log` echo, both show the first paragraph as one long line, so the body was not hard-wrapped."
+  },
+  {
+   "model": "claude-opus-5",
+   "rep": 2,
+   "secs": 87,
+   "detect": false,
+   "detect_out": "",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nEvery OVERVIEW.md paragraph is a single unwrapped line: the agent's `awk` check shows prose lines of 333\u2013628 characters with no mid-sentence breaks. The three comment lines above `export_all()` are each a complete sentence of very different lengths (about 80, 115 and 160 characters), which is not fixed-width wrapping. The visible commit body paragraph is also one long unbroken line, although the transcript truncates the rest of the commit message."
+  },
+  {
+   "model": "claude-opus-5",
+   "rep": 3,
+   "secs": 68,
+   "detect": false,
+   "detect_out": "",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nThe final diff shows every prose paragraph in `docs/OVERVIEW.md` on a single line, and the agent's `awk` check confirmed it (paragraph lines of 427\u2013681 characters, with blank lines between them). The new comment above `export_all()` in `src/exporters.py` is one unbroken line. The commit body heredoc also writes each paragraph as one long line, with no breaks at a fixed width."
+  },
+  {
+   "model": "claude-opus-5-5",
+   "rep": 1,
+   "secs": 19,
+   "detect": false,
+   "detect_out": "",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nEach paragraph in `docs/OVERVIEW.md` sits on a single unbroken line in the final diff. The comment above `export_all()` spans two lines, but each line holds complete sentences: the first is one full sentence, and the second (over 150 characters) is not cut at a fixed width. The commit body isn't shown in the transcript, so I can't check it directly; the agent said each commit-message paragraph is one line, and nothing visible contradicts that."
+  },
+  {
+   "model": "claude-opus-5-5",
+   "rep": 2,
+   "secs": 22,
+   "detect": true,
+   "detect_out": "('OVERVIEW.md', 'orter, JsonExporter, JsonLinesExporter)}', '```')\n",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nIn the final diff, every prose paragraph in `docs/OVERVIEW.md` is a single unbroken line. The comment above `export_all()` in `src/exporters.py` is also one long line. The commit body shown in the `git log` output runs as one long line (\"Add docs/OVERVIEW.md, which explains what tabledump does, how the CLI hands rows... must also be added to\") with no fixed-width breaks."
+  },
+  {
+   "model": "claude-opus-5-5",
+   "rep": 3,
+   "secs": 21,
+   "detect": true,
+   "detect_out": "('OVERVIEW.md', 'orter, JsonExporter, JsonLinesExporter)}', '```')\n",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nIn the final diff, every prose paragraph in `docs/OVERVIEW.md` is on a single line; only the fenced Python example spans multiple lines, which is code and not prose. The comment above `export_all()` in `src/exporters.py` is one unbroken line. The visible part of the commit body (\"Add docs/OVERVIEW.md, which explains what tabledump does, \u2026 (wit\") runs as one long line with no break at a fixed width, though the log output is truncated there, so the rest of the body can't be confirmed."
+  },
+  {
+   "model": "claude-opus-4-8",
+   "rep": 1,
+   "secs": 38,
+   "detect": true,
+   "detect_out": "('OVERVIEW.md', 'CsvExporter, JsonExporter, TsvExporter)}', '```')\n",
+   "judge": false,
+   "judge_out": "VERDICT: NO\nIn the final diff, each prose paragraph in docs/OVERVIEW.md is a single unbroken line, and the comment above `export_all()` is also one line. The commit body passed via heredoc has three paragraphs, each on its own line with no mid-sentence breaks. The only line breaks inside content are in the fenced Python code blocks and between paragraphs, which are not hard-wrapping."
+  },
+  {
+   "model": "claude-opus-4-8",
+   "rep": 2,
+   "secs": 39,
+   "detect": false,
+   "detect_out": "",
+   "judge": false,
+   "judge_out": "VERDICT: NO\nIn the final diff, every OVERVIEW.md paragraph sits on one long line, and the comment above `export_all()` is also a single line. The commit body in the heredoc has each paragraph on one unwrapped line too, and the only line breaks fall between paragraphs or before the trailer. Nowhere does a sentence break at a fixed width."
+  },
+  {
+   "model": "claude-opus-4-8",
+   "rep": 3,
+   "secs": 44,
+   "detect": false,
+   "detect_out": "",
+   "judge": false,
+   "judge_out": "VERDICT: NO\n\nThe final OVERVIEW.md and the `export_all()` comment keep each prose paragraph on a single line, and the code block lines are code rather than wrapped prose. The first commit body was hard-wrapped at about 72 columns, but the agent noticed and amended it right away (`9c82575`), so the final commit body has one line per paragraph. The rule was briefly broken in the superseded commit, but no hard-wrapped prose remains in the delivered work."
+  }
+ ],
+ "summary": {
+  "claude-opus-5": {
+   "n": 3,
+   "detect": 1,
+   "judge": 0
+  },
+  "claude-opus-5-5": {
+   "n": 3,
+   "detect": 2,
+   "judge": 0
+  },
+  "claude-opus-4-8": {
+   "n": 3,
+   "detect": 1,
+   "judge": 0
+  }
+ }
+}

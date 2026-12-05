@@ -5,3 +5,5 @@ harvest/t.json
 harvest/test.jsonl
 *.log
 repro/gitconfig.trial
+harvest/all.json
+harvest/pool.json
