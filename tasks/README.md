@@ -1,54 +1,44 @@
 # Harbor Tasks
 
-Benchmark tasks derived from real multi-turn coding sessions. Each task ships with a Docker environment, a natural-language instruction (the original user's first message, verbatim), and a deterministic verifier. The user simulator (`src/user_agent/`, currently v0.6.0) drives the multi-turn correction loop on top.
+Benchmark tasks derived from real multi-turn coding sessions. Each task ships with a Docker environment, a natural-language instruction (the original user's first message, verbatim), and a deterministic verifier. The [user simulator](../src/user_agent/) drives the multi-turn correction loop on top.
 
 **Live trace viewer**: https://traces.togetherbench.com/jobs/trials
 
-## Suite snapshot — 190 tasks (post-v0.4.3, 2026-05-07)
+## Suite snapshot — 109 tasks
 
-| Source | Tasks | Notes |
-|---|---:|---|
-| **SWE-chat** (Stanford `SALT-NLP/SWE-chat`) | **122** | Largest wave, added post-v0.4.3 via PR #119. Of which **68 use SWE-rebench-style scoring** (see below). |
-| **Pi-staging** (`badlogic/pi-share-hf` exports) | **32** | 31 `pi-mono-*` + 1 `pi-excel-*`. From the v0.4.3 wave. |
-| **Hyperswitch** (`archit11/claude_traces_hs`) | **23** | Rust, single repo (`juspay/hyperswitch`). From the v0.4.3 wave. |
-| **DataClaw** (`peteromallet/dataclaw` publishers) | **13** | Surviving tasks after the v0.4.3 audit + post-release pruning. |
+At [repository revision `e9ce8cf`](https://github.com/Togetherbench/SWE-Together/tree/e9ce8cfcbe2804a959799726f416e63686ea1824), there are 109 task directories, each with a `task.toml`, `tests/test.sh`, and `tests/test_manifest.yaml`. Their task IDs are exactly the 109 in [`canonical_full109.json`](../canonical_full109.json) and the [pinned public dataset snapshot](https://huggingface.co/datasets/yifannnwu/SWE-Together/tree/2c0058153262a333ed1a203a8352d070361e1b30). Of these, 67 have `tests/install_config.json` (the dataset labels them `scoring_tier = swerebench`), and the other 42 are labeled `legacy`. The 67-task configuration subset is not the total suite and the tier label is not a guarantee of how reward is computed.
 
-Full provenance + screening funnel: see [`data-pipeline/README.md`](../data-pipeline/README.md).
+## Verifier reward: the task-specific script is authoritative
 
-## Two scoring tiers
+Harbor runs each task's own `tests/test.sh`. The [Harbor verifier](../external/harbor/src/harbor/verifier/verifier.py) uploads the task's tests directory to `/tests`, executes that script, and parses the numeric `/logs/verifier/reward.txt` (or `reward.json` as a fallback). The resulting raw test reward is used by [`src/run_eval.py`](../src/run_eval.py) and read from the trial's `verifier/reward.txt` by [`eval/run_eval.py`](../eval/run_eval.py) as `test_reward_raw`. The [correctness judge](../eval/correctness/run_batch.py) separately derives `judge_score` from frozen rubric goal weights and judged outcomes. The leaderboard aggregates that judge score, not the raw verifier reward. These are distinct metrics.
 
-Tasks coexist in two scoring formats:
+All 109 manifests declare weighted F2P gates; manifests may also name diagnostic regression gates. The manifest is useful task metadata, but it does not necessarily enumerate the checks actually used by `test.sh`, match their weights, or establish that a failed regression zeroes the reward. A task may implement a weighted sum, weighted replacement, partial credit, caps, additional checks, or another task-specific formula. Read its executable script and any files it actually uses; do not reconstruct the raw reward from manifest weights alone.
 
-### 1. Legacy F2P / P2P (122 tasks)
-Per-task `tests/test.sh` + `tests/test_manifest.yaml` declares `F2P` (weighted) and `P2P_REGRESSION` (diagnostic) gates. Reward uses the **weighted-replace formula**:
-```
-reward = legacy_score * inner_share + Σ(passed F2P weights)
-```
-where `inner_share = max(0, 1 − Σ F2P_weights)`. Naturally bounded to `[0, 1]`. P2P_REGRESSION gates can cap reward to 0.0 when a regression check fails. See [CLAUDE.md](../CLAUDE.md) §"Score formula" for the full spec.
+### The 67-task configuration subset (not 67 uniform log-parser verifiers)
 
-### 2. SWE-rebench-style (68 tasks, all SWE-chat)
-Per-task `tests/install_config.json` declares `language`, `log_parser`, `test_cmd`, `repo_dir`, `FAIL_TO_PASS` (test names extracted from the canonical patch's added test functions). The verifier:
-1. Runs `test_cmd` and tees output to a log
-2. Parses the log via the named parser (one of 76 vendored from [SWE-rebench-V2](https://github.com/swerebench/swerebench-v2), MIT)
-3. Scores `passed_FAIL_TO_PASS / len(FAIL_TO_PASS)`, or overall pass rate when FAIL_TO_PASS is empty (38/68)
+The 67 install configs have `FAIL_TO_PASS` and `PASS_TO_PASS` lists that agree with the corresponding dataset fields:
 
-`tests/log_parsers.py` + `tests/swe_constants.py` are copied alongside `test.sh` so Harbor's `tests/` → `/tests` mount makes the parser available at runtime — no orchestrator change needed.
+| Non-empty declared test lists | Tasks |
+|---|---:|
+| `FAIL_TO_PASS` | 23 |
+| Empty `FAIL_TO_PASS` | 44 |
+| `PASS_TO_PASS` | 0 |
 
-| Language | Tasks | Parser |
-|---|---:|---|
-| Go | 42 | `parse_log_gotest` |
-| TypeScript (vitest via bun) | 22 | `parse_log_vitest` |
-| TypeScript (vitest via pnpm) | 1 | `parse_log_vitest` |
-| Rust | 4 | `parse_log_cargo` |
+All 67 have task-specific scripts that write `reward.txt`. A source audit of those scripts distinguishes:
 
-Migrate or generate via:
-```bash
-python data-pipeline/scaffold/build_swerebench_configs.py             # all eligible tasks
-python data-pipeline/scaffold/build_swerebench_configs.py --task <name>
-python data-pipeline/scaffold/build_swerebench_configs.py --dry-run
-```
+- **20** implement the named log-parser F2P pass fraction. They run the configured test command, parse output with the vendored parser, and count passed declared test names. The common implementation has an overall parsed pass-rate fallback for an empty list, but none of these 20 has an empty F2P list in this snapshot. See [`agent-swarm-task-4a881b/tests/test.sh`](agent-swarm-task-4a881b/tests/test.sh).
+- **1** also uses a log parser but scores a single binary gate by an exact-name **or** regular-expression match: [`pi-mono-auto-90748a5d/tests/test.sh`](pi-mono-auto-90748a5d/tests/test.sh) and its [config](pi-mono-auto-90748a5d/tests/install_config.json).
+- **46** use custom task-specific scoring rather than that named log-parser F2P formula (all 44 with empty F2P lists, plus [`agent-swarm-task-ea4bd8`](agent-swarm-task-ea4bd8/tests/test.sh) and [`light-protocol-implement-7adad1`](light-protocol-implement-7adad1/tests/test.sh), whose lists are non-empty but whose executable weighted checks determine the reward).
 
-The legacy `tests/test.sh` + `tests/test_manifest.yaml` are preserved per task as `*.legacy.bak` (gitignored — recoverable from git history).
+An empty `PASS_TO_PASS` test-name list does not mean there are no regression checks. For example, 52 of the 67 manifests declare at least one `P2P_REGRESSION` gate; those declarations are distinct from the config's test-name lists.
+
+Example: [`pi-mono-auto-41636ae5/tests/test.sh`](pi-mono-auto-41636ae5/tests/test.sh) adds seven check contributions with maxima 0.18, 0.18, 0.16, 0.16, 0.12, 0.10 (two 0.05 subchecks), and 0.10, then writes the total and exits from `finish()`. Its [manifest](pi-mono-auto-41636ae5/tests/test_manifest.yaml) instead declares six F2P gates with weights 0.20, 0.15, 0.15, 0.20, 0.15, and 0.15, and one zero-weight P2P regression gate. Both weight totals are 1.0, but the checks and distribution differ. The appended auto-gate bridge is after the unconditional `finish` call and is unreachable on the normal script path.
+
+### Replay and historical scoring
+
+Some scripts contain an auto-gate bridge that reads the manifest and raw reward to emit `gates.json`, sometimes synthesizing or augmenting gate verdicts. The bridge comments mention `canonicalize_reward_from_gates()`, `per_turn_replay.py`, and `oracle_replay.py`. Those implementations are not present in the audited repository revision; the checked-in Harbor verifier and eval aggregation do not canonicalize `reward.txt` from `gates.json`. The [per-turn patch capture](../src/user_agent/agents/user_enabled_claude_code.py) is not itself a reward canonicalizer. The correctness judge can separately run a task verifier on the applied patch as an empirical signal and derive its own score; see its [sandbox implementation](../eval/correctness/sandbox.py).
+
+This is a source-level account of the pinned code, not a reconstruction of past runs. An external replay/rescoring tool, a different checkout, or later changes to trial artifacts cannot be ruled out from this repository alone. For historical analyses, retain the exact dataset/code revision, harness command and original reward artifact, and distinguish raw verifier reward, any explicitly recorded re-scored reward, and judged correctness.
 
 ## Per-task layout
 
@@ -60,13 +50,15 @@ tasks/<task>/
 │   └── Dockerfile            # Clones repo at a pinned commit, installs deps, synthesizes buggy state
 ├── tests/
 │   ├── test.sh               # Verifier — emits 0.0–1.0 reward
-│   ├── test_manifest.yaml    # F2P / P2P_REGRESSION gates  (legacy tier)
-│   ├── install_config.json   # log_parser config            (SWE-rebench tier)
-│   ├── log_parsers.py        # Vendored parsers             (SWE-rebench tier)
+│   ├── test_manifest.yaml    # Declared gate metadata; may differ from executable checks
+│   ├── install_config.json   # Config/metadata for the 67-task subset (optional)
+│   ├── log_parsers.py        # Vendored parsers (optional; not always used)
 │   └── swe_constants.py
 ├── user_simulation_prompt.md # Drives the user simulator — per-turn triggers, GT anchoring
 ├── original_session.json     # Raw session data (provenance)
-└── README.md                 # Per-task notes (source session, repo, base commit, difficulty)
+├── reference_patch.json      # Reference patch metadata
+├── canonical_goals.json      # Frozen judge rubric
+└── README.md                 # Per-task notes, where present
 ```
 
 ## How to run
@@ -85,21 +77,14 @@ ANTHROPIC_API_KEY=<key> uv run python src/run_eval.py \
     --tasks <task1>,<task2>,... --workers 20 --env-type e2b
 ```
 
-Trial output lands at `trials/<task>__<id>/` with `agent/`, `verifier/reward.txt`, and the user-sim decisions. See [`README.md`](../README.md) §"Running the full eval" for every supported `--model` provider prefix.
+Trial output lands at `trials/<task>__<id>/` with `agent/`, `verifier/reward.txt`, and the user-sim decisions. See [`README.md`](../README.md) §"Quickstart" for every supported `--model` provider prefix.
 
 ## How to add a new task
 
-1. **Screen a session** — `/screen-session <session-id>` (7 hard requirements: public repo, ≥3 user msgs, no secrets, CPU-reproducible, etc.)
-2. **Scaffold** — `/scaffold-task <name>` creates `tasks/<name>/` with instruction.md, user_simulation_prompt.md, task.toml, Dockerfile
-3. **Write tests** — `/write-tests <name>` for the legacy F2P/P2P tier, OR run `build_swerebench_configs.py --task <name>` for the SWE-rebench-style tier
-4. **Review** — `/review-task <name>` audits gaming-resistance + instruction/test alignment
-5. **Validate** — `/validate-task <name>` runs buggy baseline + alt-fix in E2B; verifier should score `(0, 1)` on buggy state and `≥0.7` on alt-fix
-6. **Eval** — `/run-eval <name>` runs full E2E with the user simulator (up to 5 iterations, opens a PR when done)
-
-The bulk-scaffolding path for SWE-chat is automated end-to-end via `data-pipeline/scripts/step3_run_pipeline.py` (E2B + DeepSeek). See [`data-pipeline/README.md`](../data-pipeline/README.md).
+Follow the existing task layout and check that the verifier runs in its isolated environment. Document exactly which test commands, checks, weights and regression handling the executable script uses; keep the manifest and, if used, the install config aligned. Validate the numeric reward on both the buggy baseline and a known fix before including a task in an evaluation plan. The historical data-pipeline scaffolding scripts are not included in this checkout.
 
 ## Versioning + reproducibility
 
-Per-task contents are immutable at a given commit. The Claude Code CLI is pinned to **2.1.108** in every task image (`base_images/<cluster>/Dockerfile`) so eval runs across days use the same harness binary. See [CLAUDE.md](../CLAUDE.md) §"Claude Code harness version" for the bump procedure.
+Per-task contents are immutable at a given commit. Use the exact source revision and task image/version for a run; see the [launcher plan](../canonical_full109.json) and [sandbox documentation](../docs/sandboxes.md).
 
 Benchmark version metadata is captured in every trial's `config.json` (Harbor version, task SHA-256, user-sim version). Always cite results with the version tag — task set, simulator, and tests evolve.
