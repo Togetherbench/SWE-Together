@@ -1,0 +1,136 @@
+PATCH_APPLIED_EXIT=0
+[eval] running: bun test --reporter=junit --reporter-outfile=/tmp/junit-out.xml src/scheduler/scheduler.test.ts src/tests/scheduled-tasks.test.ts; echo '--- JUNIT XML ---'; cat /tmp/junit-out.xml 2>/dev/null || true
+bun test v1.3.14 (0d9b296a)
+
+src/scheduler/scheduler.test.ts:
+Database initialized at ./test-scheduler.sqlite
+[migrations] Existing database appears incomplete — applying 001_initial migration
+[migrations] Applying: 001_initial
+[migrations] Applied: 001_initial (15.2ms)
+[migrations] Applying: 002_one_time_schedules
+[migrations] Applied: 002_one_time_schedules (6.7ms)
+(pass) calculateNextRun > calculates next run with cron expression [60.18ms]
+(pass) calculateNextRun > calculates next run with cron expression crossing day [76.92ms]
+(pass) calculateNextRun > calculates next run with interval [2.06ms]
+(pass) calculateNextRun > calculates next run with small interval [1.33ms]
+(pass) calculateNextRun > calculates next run with timezone [140.73ms]
+(pass) calculateNextRun > throws error for schedule without cron or interval [10.11ms]
+(pass) calculateNextRun > calculates next run with every-minute cron [24.66ms]
+(pass) calculateNextRun > calculates next run with weekly cron [29.97ms]
+
+src/tests/scheduled-tasks.test.ts:
+Database initialized at ./test-scheduled-tasks.sqlite
+[migrations] Existing database appears incomplete — applying 001_initial migration
+[migrations] Applying: 001_initial
+[migrations] Applied: 001_initial (3.4ms)
+[migrations] Applying: 002_one_time_schedules
+[migrations] Applied: 002_one_time_schedules (1.9ms)
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should create a scheduled task with cron expression [2.38ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should create a scheduled task with interval [1.12ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should retrieve scheduled task by ID [1.60ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should retrieve scheduled task by name [0.93ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should return null for non-existent schedule ID [0.12ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should return null for non-existent schedule name [0.06ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should update scheduled task [2.17ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should delete scheduled task [2.85ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should return false when deleting non-existent schedule [0.10ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should list scheduled tasks with filters [4.10ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should filter scheduled tasks by name [2.18ms]
+[Scheduler] Manually executed schedule "test-manual-run-1"
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should create a task when schedule is run manually [5.73ms]
+[Scheduler] Manually executed schedule "test-manual-run-2"
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should update lastRunAt but NOT nextRunAt on manual run [6.99ms]
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should throw error for non-existent schedule [0.59ms]
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should throw error for disabled schedule [1.29ms]
+[Scheduler] Manually executed schedule "test-manual-with-target"
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should create task with target agent when specified [5.77ms]
+[Scheduler] Manually executed schedule "test-manual-no-target"
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should create unassigned task when no target agent specified [3.86ms]
+[Scheduler] Manually executed schedule "test-transactional"
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should be transactional - task and schedule update are atomic [4.72ms]
+(pass) Scheduled Tasks Integration > calculateNextRun > should calculate next run for cron expression [15.32ms]
+(pass) Scheduled Tasks Integration > calculateNextRun > should calculate next run for interval [1.83ms]
+(pass) Scheduled Tasks Integration > calculateNextRun > should throw error for schedule without cron or interval [0.61ms]
+[Scheduler] Manually executed schedule "test-preserve-props"
+(pass) Scheduled Tasks Integration > Schedule with Target Agent > should preserve all schedule properties when running [4.86ms]
+[Scheduler] Manually executed schedule "test-multiple-runs"
+[Scheduler] Manually executed schedule "test-multiple-runs"
+(pass) Scheduled Tasks Integration > Multiple Manual Runs > should allow multiple consecutive manual runs [24.22ms]
+(pass) Scheduled Tasks Integration > One-Time Schedules > create one-time schedule with delayMs computes nextRunAt [1.02ms]
+(pass) Scheduled Tasks Integration > One-Time Schedules > create one-time schedule with runAt stores nextRunAt [0.83ms]
+(pass) Scheduled Tasks Integration > One-Time Schedules > one-time schedule does not require cronExpression or intervalMs [1.31ms]
+[Scheduler] Manually executed one-time schedule "one-time-exec-test", auto-disabled
+(pass) Scheduled Tasks Integration > One-Time Schedules > executing one-time schedule auto-disables it [2.69ms]
+(pass) Scheduled Tasks Integration > One-Time Schedules > one-time schedules hidden by default in list [0.52ms]
+(pass) Scheduled Tasks Integration > One-Time Schedules > filter by scheduleType works [0.37ms]
+(pass) Scheduled Tasks Integration > One-Time Schedules > existing recurring schedules default to scheduleType recurring [0.97ms]
+
+ 38 pass
+ 0 fail
+ 120 expect() calls
+Ran 38 tests across 2 files. [1126.00ms]
+--- JUNIT XML ---
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="38" assertions="120" failures="0" skipped="0" time="1.127022611">
+  <testsuite name="src/scheduler/scheduler.test.ts" file="src/scheduler/scheduler.test.ts" tests="8" assertions="8" failures="0" skipped="0" time="0" hostname="ca70b5cd7076">
+    <testsuite name="calculateNextRun" file="src/scheduler/scheduler.test.ts" line="23" tests="8" assertions="8" failures="0" skipped="0" time="0.342" hostname="ca70b5cd7076">
+      <testcase name="calculates next run with cron expression" classname="calculateNextRun" time="0.060183" file="src/scheduler/scheduler.test.ts" line="24" assertions="1" />
+      <testcase name="calculates next run with cron expression crossing day" classname="calculateNextRun" time="0.076925" file="src/scheduler/scheduler.test.ts" line="40" assertions="1" />
+      <testcase name="calculates next run with interval" classname="calculateNextRun" time="0.00206" file="src/scheduler/scheduler.test.ts" line="56" assertions="1" />
+      <testcase name="calculates next run with small interval" classname="calculateNextRun" time="0.001332" file="src/scheduler/scheduler.test.ts" line="70" assertions="1" />
+      <testcase name="calculates next run with timezone" classname="calculateNextRun" time="0.140729" file="src/scheduler/scheduler.test.ts" line="84" assertions="1" />
+      <testcase name="throws error for schedule without cron or interval" classname="calculateNextRun" time="0.010114" file="src/scheduler/scheduler.test.ts" line="100" assertions="1" />
+      <testcase name="calculates next run with every-minute cron" classname="calculateNextRun" time="0.02466" file="src/scheduler/scheduler.test.ts" line="121" assertions="1" />
+      <testcase name="calculates next run with weekly cron" classname="calculateNextRun" time="0.029972" file="src/scheduler/scheduler.test.ts" line="136" assertions="1" />
+    </testsuite>
+  </testsuite>
+  <testsuite name="src/tests/scheduled-tasks.test.ts" file="src/tests/scheduled-tasks.test.ts" tests="30" assertions="112" failures="0" skipped="0" time="0" hostname="ca70b5cd7076">
+    <testsuite name="Scheduled Tasks Integration" file="src/tests/scheduled-tasks.test.ts" line="20" tests="30" assertions="112" failures="0" skipped="0" time="0" hostname="ca70b5cd7076">
+      <testsuite name="Scheduled Task CRUD Operations" file="src/tests/scheduled-tasks.test.ts" line="56" tests="11" assertions="33" failures="0" skipped="0" time="0.014" hostname="ca70b5cd7076">
+        <testcase name="should create a scheduled task with cron expression" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.002379" file="src/tests/scheduled-tasks.test.ts" line="57" assertions="10" />
+        <testcase name="should create a scheduled task with interval" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.001122" file="src/tests/scheduled-tasks.test.ts" line="82" assertions="4" />
+        <testcase name="should retrieve scheduled task by ID" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.001601" file="src/tests/scheduled-tasks.test.ts" line="98" assertions="3" />
+        <testcase name="should retrieve scheduled task by name" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.000935" file="src/tests/scheduled-tasks.test.ts" line="112" assertions="3" />
+        <testcase name="should return null for non-existent schedule ID" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.000116" file="src/tests/scheduled-tasks.test.ts" line="126" assertions="1" />
+        <testcase name="should return null for non-existent schedule name" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.000061" file="src/tests/scheduled-tasks.test.ts" line="131" assertions="1" />
+        <testcase name="should update scheduled task" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.002172" file="src/tests/scheduled-tasks.test.ts" line="136" assertions="4" />
+        <testcase name="should delete scheduled task" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.002846" file="src/tests/scheduled-tasks.test.ts" line="156" assertions="2" />
+        <testcase name="should return false when deleting non-existent schedule" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.000098" file="src/tests/scheduled-tasks.test.ts" line="170" assertions="1" />
+        <testcase name="should list scheduled tasks with filters" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.004103" file="src/tests/scheduled-tasks.test.ts" line="175" assertions="2" />
+        <testcase name="should filter scheduled tasks by name" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.002182" file="src/tests/scheduled-tasks.test.ts" line="198" assertions="2" />
+      </testsuite>
+      <testsuite name="runScheduleNow (Manual Trigger)" file="src/tests/scheduled-tasks.test.ts" line="212" tests="7" assertions="21" failures="0" skipped="0" time="0.024" hostname="ca70b5cd7076">
+        <testcase name="should create a task when schedule is run manually" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.005727" file="src/tests/scheduled-tasks.test.ts" line="213" assertions="7" />
+        <testcase name="should update lastRunAt but NOT nextRunAt on manual run" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.00699" file="src/tests/scheduled-tasks.test.ts" line="258" assertions="4" />
+        <testcase name="should throw error for non-existent schedule" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.00059" file="src/tests/scheduled-tasks.test.ts" line="284" assertions="1" />
+        <testcase name="should throw error for disabled schedule" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.00129" file="src/tests/scheduled-tasks.test.ts" line="290" assertions="1" />
+        <testcase name="should create task with target agent when specified" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.005767" file="src/tests/scheduled-tasks.test.ts" line="301" assertions="3" />
+        <testcase name="should create unassigned task when no target agent specified" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.003858" file="src/tests/scheduled-tasks.test.ts" line="328" assertions="3" />
+        <testcase name="should be transactional - task and schedule update are atomic" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.004715" file="src/tests/scheduled-tasks.test.ts" line="348" assertions="2" />
+      </testsuite>
+      <testsuite name="calculateNextRun" file="src/tests/scheduled-tasks.test.ts" line="374" tests="3" assertions="3" failures="0" skipped="0" time="0.016" hostname="ca70b5cd7076">
+        <testcase name="should calculate next run for cron expression" classname="calculateNextRun &amp;gt; Scheduled Tasks Integration" time="0.01532" file="src/tests/scheduled-tasks.test.ts" line="375" assertions="1" />
+        <testcase name="should calculate next run for interval" classname="calculateNextRun &amp;gt; Scheduled Tasks Integration" time="0.001832" file="src/tests/scheduled-tasks.test.ts" line="390" assertions="1" />
+        <testcase name="should throw error for schedule without cron or interval" classname="calculateNextRun &amp;gt; Scheduled Tasks Integration" time="0.00061" file="src/tests/scheduled-tasks.test.ts" line="404" assertions="1" />
+      </testsuite>
+      <testsuite name="Schedule with Target Agent" file="src/tests/scheduled-tasks.test.ts" line="424" tests="1" assertions="10" failures="0" skipped="0" time="0.004" hostname="ca70b5cd7076">
+        <testcase name="should preserve all schedule properties when running" classname="Schedule with Target Agent &amp;gt; Scheduled Tasks Integration" time="0.004855" file="src/tests/scheduled-tasks.test.ts" line="425" assertions="10" />
+      </testsuite>
+      <testsuite name="Multiple Manual Runs" file="src/tests/scheduled-tasks.test.ts" line="469" tests="1" assertions="4" failures="0" skipped="0" time="0.024" hostname="ca70b5cd7076">
+        <testcase name="should allow multiple consecutive manual runs" classname="Multiple Manual Runs &amp;gt; Scheduled Tasks Integration" time="0.024219" file="src/tests/scheduled-tasks.test.ts" line="470" assertions="4" />
+      </testsuite>
+      <testsuite name="One-Time Schedules" file="src/tests/scheduled-tasks.test.ts" line="502" tests="7" assertions="41" failures="0" skipped="0" time="0.004" hostname="ca70b5cd7076">
+        <testcase name="create one-time schedule with delayMs computes nextRunAt" classname="One-Time Schedules &amp;gt; Scheduled Tasks Integration" time="0.001017" file="src/tests/scheduled-tasks.test.ts" line="503" assertions="5" />
+        <testcase name="create one-time schedule with runAt stores nextRunAt" classname="One-Time Schedules &amp;gt; Scheduled Tasks Integration" time="0.000828" file="src/tests/scheduled-tasks.test.ts" line="520" assertions="2" />
+        <testcase name="one-time schedule does not require cronExpression or intervalMs" classname="One-Time Schedules &amp;gt; Scheduled Tasks Integration" time="0.001308" file="src/tests/scheduled-tasks.test.ts" line="534" assertions="3" />
+        <testcase name="executing one-time schedule auto-disables it" classname="One-Time Schedules &amp;gt; Scheduled Tasks Integration" time="0.002689" file="src/tests/scheduled-tasks.test.ts" line="547" assertions="4" />
+        <testcase name="one-time schedules hidden by default in list" classname="One-Time Schedules &amp;gt; Scheduled Tasks Integration" time="0.000524" file="src/tests/scheduled-tasks.test.ts" line="566" assertions="3" />
+        <testcase name="filter by scheduleType works" classname="One-Time Schedules &amp;gt; Scheduled Tasks Integration" time="0.000368" file="src/tests/scheduled-tasks.test.ts" line="579" assertions="23" />
+        <testcase name="existing recurring schedules default to scheduleType recurring" classname="One-Time Schedules &amp;gt; Scheduled Tasks Integration" time="0.000972" file="src/tests/scheduled-tasks.test.ts" line="595" assertions="1" />
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>
+[eval] reward=1.0000  parser=parse_combined_test_reports  FAIL_TO_PASS: 8/8
+1.000000
+VERIFIER_EXIT=0

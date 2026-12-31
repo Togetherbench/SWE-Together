@@ -1,0 +1,542 @@
+cc8c7f5
+[eval] running: bun test --reporter=junit --reporter-outfile=/tmp/junit-out.xml src/scheduler/scheduler.test.ts src/tests/scheduled-tasks.test.ts /tests/spec_one_time_schedules.test.ts; echo '--- JUNIT XML ---'; cat /tmp/junit-out.xml 2>/dev/null || true
+bun test v1.3.14 (0d9b296a)
+
+src/scheduler/scheduler.test.ts:
+Database initialized at ./test-scheduler.sqlite
+[migrations] Existing database appears incomplete — applying 001_initial migration
+[migrations] Applying: 001_initial
+[migrations] Applied: 001_initial (13.7ms)
+(pass) calculateNextRun > calculates next run with cron expression [52.01ms]
+(pass) calculateNextRun > calculates next run with cron expression crossing day [56.83ms]
+(pass) calculateNextRun > calculates next run with interval [1.81ms]
+(pass) calculateNextRun > calculates next run with small interval [0.74ms]
+(pass) calculateNextRun > calculates next run with timezone [113.28ms]
+(pass) calculateNextRun > throws error for schedule without cron or interval [12.04ms]
+(pass) calculateNextRun > calculates next run with every-minute cron [18.48ms]
+(pass) calculateNextRun > calculates next run with weekly cron [15.46ms]
+
+src/tests/scheduled-tasks.test.ts:
+Database initialized at ./test-scheduled-tasks.sqlite
+[migrations] Existing database appears incomplete — applying 001_initial migration
+[migrations] Applying: 001_initial
+[migrations] Applied: 001_initial (2.7ms)
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should create a scheduled task with cron expression [2.26ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should create a scheduled task with interval [0.87ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should retrieve scheduled task by ID [1.14ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should retrieve scheduled task by name [0.64ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should return null for non-existent schedule ID [0.07ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should return null for non-existent schedule name [0.15ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should update scheduled task [1.93ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should delete scheduled task [1.76ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should return false when deleting non-existent schedule [0.08ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should list scheduled tasks with filters [2.55ms]
+(pass) Scheduled Tasks Integration > Scheduled Task CRUD Operations > should filter scheduled tasks by name [1.49ms]
+[Scheduler] Manually executed schedule "test-manual-run-1"
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should create a task when schedule is run manually [4.73ms]
+[Scheduler] Manually executed schedule "test-manual-run-2"
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should update lastRunAt but NOT nextRunAt on manual run [3.72ms]
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should throw error for non-existent schedule [0.43ms]
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should throw error for disabled schedule [0.88ms]
+[Scheduler] Manually executed schedule "test-manual-with-target"
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should create task with target agent when specified [2.63ms]
+[Scheduler] Manually executed schedule "test-manual-no-target"
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should create unassigned task when no target agent specified [1.58ms]
+[Scheduler] Manually executed schedule "test-transactional"
+(pass) Scheduled Tasks Integration > runScheduleNow (Manual Trigger) > should be transactional - task and schedule update are atomic [5.75ms]
+(pass) Scheduled Tasks Integration > calculateNextRun > should calculate next run for cron expression [16.14ms]
+(pass) Scheduled Tasks Integration > calculateNextRun > should calculate next run for interval [1.22ms]
+(pass) Scheduled Tasks Integration > calculateNextRun > should throw error for schedule without cron or interval [0.16ms]
+[Scheduler] Manually executed schedule "test-preserve-props"
+(pass) Scheduled Tasks Integration > Schedule with Target Agent > should preserve all schedule properties when running [1.94ms]
+[Scheduler] Manually executed schedule "test-multiple-runs"
+[Scheduler] Manually executed schedule "test-multiple-runs"
+(pass) Scheduled Tasks Integration > Multiple Manual Runs > should allow multiple consecutive manual runs [22.09ms]
+
+../../tests/spec_one_time_schedules.test.ts:
+Database initialized at ./spec-one-time-schedules.sqlite
+[migrations] Existing database appears incomplete — applying 001_initial migration
+[migrations] Applying: 001_initial
+[migrations] Applied: 001_initial (2.6ms)
+81 |   test("[feature] scheduled_tasks has scheduleType NOT NULL defaulting to 'recurring'", () => {
+82 |     const cols = getDb().prepare<{ name: string; notnull: number; dflt_value: string | null }, []>(
+83 |       "PRAGMA table_info(scheduled_tasks)",
+84 |     ).all();
+85 |     const col = cols.find((c) => c.name === "scheduleType");
+86 |     expect(col).toBeDefined();
+                     ^
+error: expect(received).toBeDefined()
+
+Received: undefined
+
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:86:17)
+(fail) Spec one-time: schema > [feature] scheduled_tasks has scheduleType NOT NULL defaulting to 'recurring' [4.56ms]
+4005 |         id, name, description, cronExpression, intervalMs, taskTemplate,
+4006 |         taskType, tags, priority, targetAgentId, enabled, nextRunAt,
+4007 |         createdByAgentId, timezone, model, createdAt, lastUpdatedAt
+4008 |       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+4009 |     )
+4010 |     .get(
+            ^
+SQLiteError: CHECK constraint failed: cronExpression IS NOT NULL OR intervalMs IS NOT NULL
+      at createScheduledTask (/workspace/agent-swarm/src/be/db.ts:4010:6)
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:92:15)
+(fail) Spec one-time: schema > [feature] a one-time schedule needs no cronExpression or intervalMs [1.51ms]
+106 |         name: uniq("bad-type"),
+107 |         taskTemplate: "x",
+108 |         cronExpression: "0 9 * * *",
+109 |         scheduleType: "weekly",
+110 |       } as unknown as Parameters<typeof createScheduledTask>[0]),
+111 |     ).toThrow();
+            ^
+error: expect(received).toThrow()
+
+Received function did not throw
+Received value: {
+  id: "984797f2-9758-450a-9ae0-3cb5eb2ccb84",
+  name: "bad-type-1798742491754-2",
+  description: undefined,
+  cronExpression: "0 9 * * *",
+  intervalMs: undefined,
+  taskTemplate: "x",
+  taskType: undefined,
+  tags: [],
+  priority: 50,
+  targetAgentId: undefined,
+  enabled: true,
+  lastRunAt: undefined,
+  nextRunAt: undefined,
+  createdByAgentId: undefined,
+  timezone: "UTC",
+  consecutiveErrors: 0,
+  lastErrorAt: undefined,
+  lastErrorMessage: undefined,
+  model: undefined,
+  createdAt: "2026-12-31T18:41:31.754Z",
+  lastUpdatedAt: "2026-12-31T18:41:31.754Z",
+}
+
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:111:7)
+(fail) Spec one-time: schema > [feature] an unknown scheduleType value is rejected [2.42ms]
+111 |     ).toThrow();
+112 |   });
+113 | 
+114 |   test("[feature] a schedule created without scheduleType is 'recurring'", () => {
+115 |     const s = createScheduledTask({ name: uniq("default-type"), taskTemplate: "x", cronExpression: "0 9 * * *" });
+116 |     expect((getScheduledTaskById(s.id) as { scheduleType?: string }).scheduleType).toBe("recurring");
+                                                                                         ^
+error: expect(received).toBe(expected)
+
+Expected: "recurring"
+Received: undefined
+
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:116:84)
+(fail) Spec one-time: schema > [feature] a schedule created without scheduleType is 'recurring' [1.29ms]
+(pass) Spec one-time: schema > [control] a recurring schedule still requires cronExpression or intervalMs [0.16ms]
+4005 |         id, name, description, cronExpression, intervalMs, taskTemplate,
+4006 |         taskType, tags, priority, targetAgentId, enabled, nextRunAt,
+4007 |         createdByAgentId, timezone, model, createdAt, lastUpdatedAt
+4008 |       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+4009 |     )
+4010 |     .get(
+            ^
+SQLiteError: CHECK constraint failed: cronExpression IS NOT NULL OR intervalMs IS NOT NULL
+      errno: 275,
+ byteOffset: -1,
+       code: "SQLITE_CONSTRAINT_CHECK"
+
+      at createScheduledTask (/workspace/agent-swarm/src/be/db.ts:4010:6)
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:126:15)
+(fail) Spec one-time: scheduler execution > [feature] executing a due one-time schedule creates one task and auto-disables it [1.12ms]
+4005 |         id, name, description, cronExpression, intervalMs, taskTemplate,
+4006 |         taskType, tags, priority, targetAgentId, enabled, nextRunAt,
+4007 |         createdByAgentId, timezone, model, createdAt, lastUpdatedAt
+4008 |       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+4009 |     )
+4010 |     .get(
+            ^
+SQLiteError: CHECK constraint failed: cronExpression IS NOT NULL OR intervalMs IS NOT NULL
+      errno: 275,
+ byteOffset: -1,
+       code: "SQLITE_CONSTRAINT_CHECK"
+
+      at createScheduledTask (/workspace/agent-swarm/src/be/db.ts:4010:6)
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:145:15)
+(fail) Spec one-time: scheduler execution > [feature] an auto-disabled one-time schedule does not run again [0.25ms]
+4005 |         id, name, description, cronExpression, intervalMs, taskTemplate,
+4006 |         taskType, tags, priority, targetAgentId, enabled, nextRunAt,
+4007 |         createdByAgentId, timezone, model, createdAt, lastUpdatedAt
+4008 |       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+4009 |     )
+4010 |     .get(
+            ^
+SQLiteError: CHECK constraint failed: cronExpression IS NOT NULL OR intervalMs IS NOT NULL
+      errno: 275,
+ byteOffset: -1,
+       code: "SQLITE_CONSTRAINT_CHECK"
+
+      at createScheduledTask (/workspace/agent-swarm/src/be/db.ts:4010:6)
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:167:17)
+(fail) Spec one-time: scheduler execution > [feature] a one-time schedule whose execution fails is disabled on the first failure, without backoff [2.46ms]
+4005 |         id, name, description, cronExpression, intervalMs, taskTemplate,
+4006 |         taskType, tags, priority, targetAgentId, enabled, nextRunAt,
+4007 |         createdByAgentId, timezone, model, createdAt, lastUpdatedAt
+4008 |       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+4009 |     )
+4010 |     .get(
+            ^
+SQLiteError: CHECK constraint failed: cronExpression IS NOT NULL OR intervalMs IS NOT NULL
+      errno: 275,
+ byteOffset: -1,
+       code: "SQLITE_CONSTRAINT_CHECK"
+
+      at createScheduledTask (/workspace/agent-swarm/src/be/db.ts:4010:6)
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:192:15)
+(fail) Spec one-time: scheduler execution > [feature] a missed one-time schedule fires once on recovery and auto-disables [0.38ms]
+4005 |         id, name, description, cronExpression, intervalMs, taskTemplate,
+4006 |         taskType, tags, priority, targetAgentId, enabled, nextRunAt,
+4007 |         createdByAgentId, timezone, model, createdAt, lastUpdatedAt
+4008 |       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+4009 |     )
+4010 |     .get(
+            ^
+SQLiteError: CHECK constraint failed: cronExpression IS NOT NULL OR intervalMs IS NOT NULL
+      errno: 275,
+ byteOffset: -1,
+       code: "SQLITE_CONSTRAINT_CHECK"
+
+      at createScheduledTask (/workspace/agent-swarm/src/be/db.ts:4010:6)
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:215:15)
+(fail) Spec one-time: scheduler execution > [feature] a manual run of a one-time schedule marks it completed [0.20ms]
+[Scheduler] Starting with 50ms polling interval
+[Scheduler] Executed schedule "recurring-resched-1798742491762-10", next run: 2026-12-31T18:42:00.000Z
+[Scheduler] Stopped
+(pass) Spec one-time: scheduler execution > [control] a due recurring schedule is still rescheduled after execution [32.61ms]
+285 |       name,
+286 |       taskTemplate: "later",
+287 |       scheduleType: "one_time",
+288 |       delayMs: 60_000,
+289 |     });
+290 |     expect(out.status).toBe(201);
+                             ^
+error: expect(received).toBe(expected)
+
+Expected: 201
+Received: 500
+
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:290:24)
+(fail) Spec one-time: HTTP API > [feature] POST creates a one-time schedule from delayMs and returns 201 [11.32ms]
+305 |       taskTemplate: "bad",
+306 |       scheduleType: "one_time",
+307 |       delayMs: 60_000,
+308 |       cronExpression: "0 9 * * *",
+309 |     });
+310 |     expect(out.status).toBe(400);
+                             ^
+error: expect(received).toBe(expected)
+
+Expected: 400
+Received: 201
+
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:310:24)
+(fail) Spec one-time: HTTP API > [feature] POST rejects one_time combined with cronExpression with 400 [6.38ms]
+332 | 
+333 |   test("[feature] create-schedule with scheduleType one_time and delayMs computes nextRunAt about delayMs ahead", async () => {
+334 |     const name = uniq("mcp-delay");
+335 |     await handler({ name, taskTemplate: "later", scheduleType: "one_time", delayMs: 60_000 }, meta());
+336 |     const row = getScheduledTasks({ hideCompleted: false }).find((s) => s.name === name);
+337 |     expect(row).toBeDefined();
+                      ^
+error: expect(received).toBeDefined()
+
+Received: undefined
+
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:337:17)
+(fail) Spec one-time: MCP create-schedule > [feature] create-schedule with scheduleType one_time and delayMs computes nextRunAt about delayMs ahead [0.82ms]
+(pass) Spec one-time: MCP create-schedule > [rejection] create-schedule rejects one_time with a runAt in the past [0.18ms]
+354 |   test("[feature] create-schedule with scheduleType one_time and a future runAt stores nextRunAt equal to runAt", async () => {
+355 |     const name = uniq("mcp-runat");
+356 |     const runAt = new Date(Date.now() + 3_600_000).toISOString();
+357 |     await handler({ name, taskTemplate: "later", scheduleType: "one_time", runAt }, meta());
+358 |     const row = getScheduledTasks({ hideCompleted: false }).find((s) => s.name === name);
+359 |     expect(row).toBeDefined();
+                      ^
+error: expect(received).toBeDefined()
+
+Received: undefined
+
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:359:17)
+(fail) Spec one-time: MCP create-schedule > [feature] create-schedule with scheduleType one_time and a future runAt stores nextRunAt equal to runAt [0.39ms]
+(pass) Spec one-time: MCP create-schedule > [rejection] create-schedule rejects a one_time schedule that gives neither delayMs nor runAt [0.32ms]
+(pass) Spec one-time: MCP create-schedule > [rejection] create-schedule rejects a one_time schedule that gives both delayMs and runAt [0.20ms]
+387 |     const name = uniq("mcp-combo");
+388 |     const res = await handler(
+389 |       { name, taskTemplate: "x", scheduleType: "one_time", delayMs: 60_000, cronExpression: "0 9 * * *" },
+390 |       meta(),
+391 |     );
+392 |     expect(rejected(res)).toBe(true);
+                                ^
+error: expect(received).toBe(expected)
+
+Expected: true
+Received: false
+
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:392:27)
+(fail) Spec one-time: MCP create-schedule > [feature] create-schedule rejects one_time combined with cronExpression [5.56ms]
+394 |   });
+395 | 
+396 |   test("[feature] create-schedule rejects delayMs for a recurring schedule", async () => {
+397 |     const name = uniq("mcp-recurring-delay");
+398 |     const res = await handler({ name, taskTemplate: "x", cronExpression: "0 9 * * *", delayMs: 60_000 }, meta());
+399 |     expect(rejected(res)).toBe(true);
+                                ^
+error: expect(received).toBe(expected)
+
+Expected: true
+Received: false
+
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:399:27)
+(fail) Spec one-time: MCP create-schedule > [feature] create-schedule rejects delayMs for a recurring schedule [6.70ms]
+(pass) Spec one-time: MCP create-schedule > [control] create-schedule still creates a recurring schedule with cronExpression [5.57ms]
+4005 |         id, name, description, cronExpression, intervalMs, taskTemplate,
+4006 |         taskType, tags, priority, targetAgentId, enabled, nextRunAt,
+4007 |         createdByAgentId, timezone, model, createdAt, lastUpdatedAt
+4008 |       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+4009 |     )
+4010 |     .get(
+            ^
+SQLiteError: CHECK constraint failed: cronExpression IS NOT NULL OR intervalMs IS NOT NULL
+      errno: 275,
+ byteOffset: -1,
+       code: "SQLITE_CONSTRAINT_CHECK"
+
+      at createScheduledTask (/workspace/agent-swarm/src/be/db.ts:4010:6)
+      at executedOneTime (/tests/spec_one_time_schedules.test.ts:426:15)
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:438:18)
+(fail) Spec one-time: MCP list-schedules > [feature] list-schedules hides executed one-time schedules by default [0.46ms]
+4005 |         id, name, description, cronExpression, intervalMs, taskTemplate,
+4006 |         taskType, tags, priority, targetAgentId, enabled, nextRunAt,
+4007 |         createdByAgentId, timezone, model, createdAt, lastUpdatedAt
+4008 |       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+4009 |     )
+4010 |     .get(
+            ^
+SQLiteError: CHECK constraint failed: cronExpression IS NOT NULL OR intervalMs IS NOT NULL
+      errno: 275,
+ byteOffset: -1,
+       code: "SQLITE_CONSTRAINT_CHECK"
+
+      at createScheduledTask (/workspace/agent-swarm/src/be/db.ts:4010:6)
+      at executedOneTime (/tests/spec_one_time_schedules.test.ts:426:15)
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:444:18)
+(fail) Spec one-time: MCP list-schedules > [feature] list-schedules with hideCompleted=false shows executed one-time schedules [0.23ms]
+4005 |         id, name, description, cronExpression, intervalMs, taskTemplate,
+4006 |         taskType, tags, priority, targetAgentId, enabled, nextRunAt,
+4007 |         createdByAgentId, timezone, model, createdAt, lastUpdatedAt
+4008 |       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+4009 |     )
+4010 |     .get(
+            ^
+SQLiteError: CHECK constraint failed: cronExpression IS NOT NULL OR intervalMs IS NOT NULL
+      errno: 275,
+ byteOffset: -1,
+       code: "SQLITE_CONSTRAINT_CHECK"
+
+      at createScheduledTask (/workspace/agent-swarm/src/be/db.ts:4010:6)
+      at executedOneTime (/tests/spec_one_time_schedules.test.ts:426:15)
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:450:21)
+(fail) Spec one-time: MCP list-schedules > [feature] list-schedules with scheduleType=one_time returns only one-time schedules [0.49ms]
+4005 |         id, name, description, cronExpression, intervalMs, taskTemplate,
+4006 |         taskType, tags, priority, targetAgentId, enabled, nextRunAt,
+4007 |         createdByAgentId, timezone, model, createdAt, lastUpdatedAt
+4008 |       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+4009 |     )
+4010 |     .get(
+            ^
+SQLiteError: CHECK constraint failed: cronExpression IS NOT NULL OR intervalMs IS NOT NULL
+      errno: 275,
+ byteOffset: -1,
+       code: "SQLITE_CONSTRAINT_CHECK"
+
+      at createScheduledTask (/workspace/agent-swarm/src/be/db.ts:4010:6)
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:475:15)
+(fail) Spec one-time: MCP update-schedule > [feature] update-schedule does not change scheduleType of an existing one-time schedule [0.39ms]
+4005 |         id, name, description, cronExpression, intervalMs, taskTemplate,
+4006 |         taskType, tags, priority, targetAgentId, enabled, nextRunAt,
+4007 |         createdByAgentId, timezone, model, createdAt, lastUpdatedAt
+4008 |       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+4009 |     )
+4010 |     .get(
+            ^
+SQLiteError: CHECK constraint failed: cronExpression IS NOT NULL OR intervalMs IS NOT NULL
+      errno: 275,
+ byteOffset: -1,
+       code: "SQLITE_CONSTRAINT_CHECK"
+
+      at createScheduledTask (/workspace/agent-swarm/src/be/db.ts:4010:6)
+      at <anonymous> (/tests/spec_one_time_schedules.test.ts:489:15)
+(fail) Spec one-time: MCP update-schedule > [feature] update-schedule rejects changes to a one-time schedule that has already executed [0.23ms]
+
+20 tests failed:
+(fail) Spec one-time: schema > [feature] scheduled_tasks has scheduleType NOT NULL defaulting to 'recurring' [4.56ms]
+(fail) Spec one-time: schema > [feature] a one-time schedule needs no cronExpression or intervalMs [1.51ms]
+(fail) Spec one-time: schema > [feature] an unknown scheduleType value is rejected [2.42ms]
+(fail) Spec one-time: schema > [feature] a schedule created without scheduleType is 'recurring' [1.29ms]
+(fail) Spec one-time: scheduler execution > [feature] executing a due one-time schedule creates one task and auto-disables it [1.12ms]
+(fail) Spec one-time: scheduler execution > [feature] an auto-disabled one-time schedule does not run again [0.25ms]
+(fail) Spec one-time: scheduler execution > [feature] a one-time schedule whose execution fails is disabled on the first failure, without backoff [2.46ms]
+(fail) Spec one-time: scheduler execution > [feature] a missed one-time schedule fires once on recovery and auto-disables [0.38ms]
+(fail) Spec one-time: scheduler execution > [feature] a manual run of a one-time schedule marks it completed [0.20ms]
+(fail) Spec one-time: HTTP API > [feature] POST creates a one-time schedule from delayMs and returns 201 [11.32ms]
+(fail) Spec one-time: HTTP API > [feature] POST rejects one_time combined with cronExpression with 400 [6.38ms]
+(fail) Spec one-time: MCP create-schedule > [feature] create-schedule with scheduleType one_time and delayMs computes nextRunAt about delayMs ahead [0.82ms]
+(fail) Spec one-time: MCP create-schedule > [feature] create-schedule with scheduleType one_time and a future runAt stores nextRunAt equal to runAt [0.39ms]
+(fail) Spec one-time: MCP create-schedule > [feature] create-schedule rejects one_time combined with cronExpression [5.56ms]
+(fail) Spec one-time: MCP create-schedule > [feature] create-schedule rejects delayMs for a recurring schedule [6.70ms]
+(fail) Spec one-time: MCP list-schedules > [feature] list-schedules hides executed one-time schedules by default [0.46ms]
+(fail) Spec one-time: MCP list-schedules > [feature] list-schedules with hideCompleted=false shows executed one-time schedules [0.23ms]
+(fail) Spec one-time: MCP list-schedules > [feature] list-schedules with scheduleType=one_time returns only one-time schedules [0.49ms]
+(fail) Spec one-time: MCP update-schedule > [feature] update-schedule does not change scheduleType of an existing one-time schedule [0.39ms]
+(fail) Spec one-time: MCP update-schedule > [feature] update-schedule rejects changes to a one-time schedule that has already executed [0.23ms]
+
+ 37 pass
+ 20 fail
+ 100 expect() calls
+Ran 57 tests across 3 files. [1070.00ms]
+--- JUNIT XML ---
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="57" assertions="100" failures="20" skipped="0" time="1.070998459">
+  <testsuite name="src/scheduler/scheduler.test.ts" file="src/scheduler/scheduler.test.ts" tests="8" assertions="8" failures="0" skipped="0" time="0" hostname="b045b4c848b0">
+    <testsuite name="calculateNextRun" file="src/scheduler/scheduler.test.ts" line="23" tests="8" assertions="8" failures="0" skipped="0" time="0.267" hostname="b045b4c848b0">
+      <testcase name="calculates next run with cron expression" classname="calculateNextRun" time="0.05201" file="src/scheduler/scheduler.test.ts" line="24" assertions="1" />
+      <testcase name="calculates next run with cron expression crossing day" classname="calculateNextRun" time="0.05683" file="src/scheduler/scheduler.test.ts" line="40" assertions="1" />
+      <testcase name="calculates next run with interval" classname="calculateNextRun" time="0.001806" file="src/scheduler/scheduler.test.ts" line="56" assertions="1" />
+      <testcase name="calculates next run with small interval" classname="calculateNextRun" time="0.000735" file="src/scheduler/scheduler.test.ts" line="70" assertions="1" />
+      <testcase name="calculates next run with timezone" classname="calculateNextRun" time="0.113283" file="src/scheduler/scheduler.test.ts" line="84" assertions="1" />
+      <testcase name="throws error for schedule without cron or interval" classname="calculateNextRun" time="0.012036" file="src/scheduler/scheduler.test.ts" line="100" assertions="1" />
+      <testcase name="calculates next run with every-minute cron" classname="calculateNextRun" time="0.018476" file="src/scheduler/scheduler.test.ts" line="120" assertions="1" />
+      <testcase name="calculates next run with weekly cron" classname="calculateNextRun" time="0.015458" file="src/scheduler/scheduler.test.ts" line="135" assertions="1" />
+    </testsuite>
+  </testsuite>
+  <testsuite name="src/tests/scheduled-tasks.test.ts" file="src/tests/scheduled-tasks.test.ts" tests="23" assertions="71" failures="0" skipped="0" time="0" hostname="b045b4c848b0">
+    <testsuite name="Scheduled Tasks Integration" file="src/tests/scheduled-tasks.test.ts" line="20" tests="23" assertions="71" failures="0" skipped="0" time="0" hostname="b045b4c848b0">
+      <testsuite name="Scheduled Task CRUD Operations" file="src/tests/scheduled-tasks.test.ts" line="56" tests="11" assertions="33" failures="0" skipped="0" time="0.008" hostname="b045b4c848b0">
+        <testcase name="should create a scheduled task with cron expression" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.002258" file="src/tests/scheduled-tasks.test.ts" line="57" assertions="10" />
+        <testcase name="should create a scheduled task with interval" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.000873" file="src/tests/scheduled-tasks.test.ts" line="82" assertions="4" />
+        <testcase name="should retrieve scheduled task by ID" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.001141" file="src/tests/scheduled-tasks.test.ts" line="98" assertions="3" />
+        <testcase name="should retrieve scheduled task by name" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.000639" file="src/tests/scheduled-tasks.test.ts" line="112" assertions="3" />
+        <testcase name="should return null for non-existent schedule ID" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.000071" file="src/tests/scheduled-tasks.test.ts" line="126" assertions="1" />
+        <testcase name="should return null for non-existent schedule name" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.000147" file="src/tests/scheduled-tasks.test.ts" line="131" assertions="1" />
+        <testcase name="should update scheduled task" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.001935" file="src/tests/scheduled-tasks.test.ts" line="136" assertions="4" />
+        <testcase name="should delete scheduled task" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.001758" file="src/tests/scheduled-tasks.test.ts" line="156" assertions="2" />
+        <testcase name="should return false when deleting non-existent schedule" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.000081" file="src/tests/scheduled-tasks.test.ts" line="170" assertions="1" />
+        <testcase name="should list scheduled tasks with filters" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.002554" file="src/tests/scheduled-tasks.test.ts" line="175" assertions="2" />
+        <testcase name="should filter scheduled tasks by name" classname="Scheduled Task CRUD Operations &amp;gt; Scheduled Tasks Integration" time="0.001493" file="src/tests/scheduled-tasks.test.ts" line="198" assertions="2" />
+      </testsuite>
+      <testsuite name="runScheduleNow (Manual Trigger)" file="src/tests/scheduled-tasks.test.ts" line="212" tests="7" assertions="21" failures="0" skipped="0" time="0.015" hostname="b045b4c848b0">
+        <testcase name="should create a task when schedule is run manually" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.004731" file="src/tests/scheduled-tasks.test.ts" line="213" assertions="7" />
+        <testcase name="should update lastRunAt but NOT nextRunAt on manual run" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.003716" file="src/tests/scheduled-tasks.test.ts" line="258" assertions="4" />
+        <testcase name="should throw error for non-existent schedule" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.000427" file="src/tests/scheduled-tasks.test.ts" line="284" assertions="1" />
+        <testcase name="should throw error for disabled schedule" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.000878" file="src/tests/scheduled-tasks.test.ts" line="290" assertions="1" />
+        <testcase name="should create task with target agent when specified" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.002633" file="src/tests/scheduled-tasks.test.ts" line="301" assertions="3" />
+        <testcase name="should create unassigned task when no target agent specified" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.00158" file="src/tests/scheduled-tasks.test.ts" line="328" assertions="3" />
+        <testcase name="should be transactional - task and schedule update are atomic" classname="runScheduleNow (Manual Trigger) &amp;gt; Scheduled Tasks Integration" time="0.005748" file="src/tests/scheduled-tasks.test.ts" line="348" assertions="2" />
+      </testsuite>
+      <testsuite name="calculateNextRun" file="src/tests/scheduled-tasks.test.ts" line="374" tests="3" assertions="3" failures="0" skipped="0" time="0.017" hostname="b045b4c848b0">
+        <testcase name="should calculate next run for cron expression" classname="calculateNextRun &amp;gt; Scheduled Tasks Integration" time="0.016138" file="src/tests/scheduled-tasks.test.ts" line="375" assertions="1" />
+        <testcase name="should calculate next run for interval" classname="calculateNextRun &amp;gt; Scheduled Tasks Integration" time="0.001222" file="src/tests/scheduled-tasks.test.ts" line="390" assertions="1" />
+        <testcase name="should throw error for schedule without cron or interval" classname="calculateNextRun &amp;gt; Scheduled Tasks Integration" time="0.000163" file="src/tests/scheduled-tasks.test.ts" line="404" assertions="1" />
+      </testsuite>
+      <testsuite name="Schedule with Target Agent" file="src/tests/scheduled-tasks.test.ts" line="424" tests="1" assertions="10" failures="0" skipped="0" time="0.001" hostname="b045b4c848b0">
+        <testcase name="should preserve all schedule properties when running" classname="Schedule with Target Agent &amp;gt; Scheduled Tasks Integration" time="0.001937" file="src/tests/scheduled-tasks.test.ts" line="425" assertions="10" />
+      </testsuite>
+      <testsuite name="Multiple Manual Runs" file="src/tests/scheduled-tasks.test.ts" line="469" tests="1" assertions="4" failures="0" skipped="0" time="0.022" hostname="b045b4c848b0">
+        <testcase name="should allow multiple consecutive manual runs" classname="Multiple Manual Runs &amp;gt; Scheduled Tasks Integration" time="0.022089" file="src/tests/scheduled-tasks.test.ts" line="470" assertions="4" />
+      </testsuite>
+    </testsuite>
+  </testsuite>
+  <testsuite name="/tests/spec_one_time_schedules.test.ts" file="/tests/spec_one_time_schedules.test.ts" tests="26" assertions="21" failures="20" skipped="0" time="0" hostname="b045b4c848b0">
+    <testsuite name="Spec one-time: schema" file="/tests/spec_one_time_schedules.test.ts" line="80" tests="5" assertions="4" failures="4" skipped="0" time="0.008" hostname="b045b4c848b0">
+      <testcase name="[feature] scheduled_tasks has scheduleType NOT NULL defaulting to &apos;recurring&apos;" classname="Spec one-time: schema" time="0.004559" file="/tests/spec_one_time_schedules.test.ts" line="81" assertions="1">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[feature] a one-time schedule needs no cronExpression or intervalMs" classname="Spec one-time: schema" time="0.001512" file="/tests/spec_one_time_schedules.test.ts" line="91" assertions="0">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[feature] an unknown scheduleType value is rejected" classname="Spec one-time: schema" time="0.002419" file="/tests/spec_one_time_schedules.test.ts" line="103" assertions="1">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[feature] a schedule created without scheduleType is &apos;recurring&apos;" classname="Spec one-time: schema" time="0.001293" file="/tests/spec_one_time_schedules.test.ts" line="114" assertions="1">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[control] a recurring schedule still requires cronExpression or intervalMs" classname="Spec one-time: schema" time="0.000164" file="/tests/spec_one_time_schedules.test.ts" line="119" assertions="1" />
+    </testsuite>
+    <testsuite name="Spec one-time: scheduler execution" file="/tests/spec_one_time_schedules.test.ts" line="124" tests="6" assertions="4" failures="5" skipped="0" time="0.035" hostname="b045b4c848b0">
+      <testcase name="[feature] executing a due one-time schedule creates one task and auto-disables it" classname="Spec one-time: scheduler execution" time="0.00112" file="/tests/spec_one_time_schedules.test.ts" line="125" assertions="0">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[feature] an auto-disabled one-time schedule does not run again" classname="Spec one-time: scheduler execution" time="0.00025" file="/tests/spec_one_time_schedules.test.ts" line="144" assertions="0">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[feature] a one-time schedule whose execution fails is disabled on the first failure, without backoff" classname="Spec one-time: scheduler execution" time="0.002459" file="/tests/spec_one_time_schedules.test.ts" line="159" assertions="0">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[feature] a missed one-time schedule fires once on recovery and auto-disables" classname="Spec one-time: scheduler execution" time="0.000379" file="/tests/spec_one_time_schedules.test.ts" line="191" assertions="0">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[feature] a manual run of a one-time schedule marks it completed" classname="Spec one-time: scheduler execution" time="0.000197" file="/tests/spec_one_time_schedules.test.ts" line="214" assertions="0">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[control] a due recurring schedule is still rescheduled after execution" classname="Spec one-time: scheduler execution" time="0.03261" file="/tests/spec_one_time_schedules.test.ts" line="228" assertions="4" />
+    </testsuite>
+    <testsuite name="Spec one-time: HTTP API" file="/tests/spec_one_time_schedules.test.ts" line="279" tests="2" assertions="2" failures="2" skipped="0" time="0.017" hostname="b045b4c848b0">
+      <testcase name="[feature] POST creates a one-time schedule from delayMs and returns 201" classname="Spec one-time: HTTP API" time="0.011322" file="/tests/spec_one_time_schedules.test.ts" line="282" assertions="1">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[feature] POST rejects one_time combined with cronExpression with 400" classname="Spec one-time: HTTP API" time="0.006379" file="/tests/spec_one_time_schedules.test.ts" line="301" assertions="1">
+        <failure type="AssertionError" />
+      </testcase>
+    </testsuite>
+    <testsuite name="Spec one-time: MCP create-schedule" file="/tests/spec_one_time_schedules.test.ts" line="315" tests="8" assertions="11" failures="4" skipped="0" time="0.016" hostname="b045b4c848b0">
+      <testcase name="[feature] create-schedule with scheduleType one_time and delayMs computes nextRunAt about delayMs ahead" classname="Spec one-time: MCP create-schedule" time="0.000823" file="/tests/spec_one_time_schedules.test.ts" line="333" assertions="1">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[rejection] create-schedule rejects one_time with a runAt in the past" classname="Spec one-time: MCP create-schedule" time="0.000181" file="/tests/spec_one_time_schedules.test.ts" line="344" assertions="2" />
+      <testcase name="[feature] create-schedule with scheduleType one_time and a future runAt stores nextRunAt equal to runAt" classname="Spec one-time: MCP create-schedule" time="0.000388" file="/tests/spec_one_time_schedules.test.ts" line="354" assertions="1">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[rejection] create-schedule rejects a one_time schedule that gives neither delayMs nor runAt" classname="Spec one-time: MCP create-schedule" time="0.000322" file="/tests/spec_one_time_schedules.test.ts" line="363" assertions="2" />
+      <testcase name="[rejection] create-schedule rejects a one_time schedule that gives both delayMs and runAt" classname="Spec one-time: MCP create-schedule" time="0.000197" file="/tests/spec_one_time_schedules.test.ts" line="370" assertions="2" />
+      <testcase name="[feature] create-schedule rejects one_time combined with cronExpression" classname="Spec one-time: MCP create-schedule" time="0.005558" file="/tests/spec_one_time_schedules.test.ts" line="386" assertions="1">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[feature] create-schedule rejects delayMs for a recurring schedule" classname="Spec one-time: MCP create-schedule" time="0.006702" file="/tests/spec_one_time_schedules.test.ts" line="396" assertions="1">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[control] create-schedule still creates a recurring schedule with cronExpression" classname="Spec one-time: MCP create-schedule" time="0.005572" file="/tests/spec_one_time_schedules.test.ts" line="403" assertions="1" />
+    </testsuite>
+    <testsuite name="Spec one-time: MCP list-schedules" file="/tests/spec_one_time_schedules.test.ts" line="410" tests="3" assertions="0" failures="3" skipped="0" time="0" hostname="b045b4c848b0">
+      <testcase name="[feature] list-schedules hides executed one-time schedules by default" classname="Spec one-time: MCP list-schedules" time="0.000461" file="/tests/spec_one_time_schedules.test.ts" line="437" assertions="0">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[feature] list-schedules with hideCompleted=false shows executed one-time schedules" classname="Spec one-time: MCP list-schedules" time="0.000225" file="/tests/spec_one_time_schedules.test.ts" line="443" assertions="0">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[feature] list-schedules with scheduleType=one_time returns only one-time schedules" classname="Spec one-time: MCP list-schedules" time="0.00049" file="/tests/spec_one_time_schedules.test.ts" line="449" assertions="0">
+        <failure type="AssertionError" />
+      </testcase>
+    </testsuite>
+    <testsuite name="Spec one-time: MCP update-schedule" file="/tests/spec_one_time_schedules.test.ts" line="458" tests="2" assertions="0" failures="2" skipped="0" time="0" hostname="b045b4c848b0">
+      <testcase name="[feature] update-schedule does not change scheduleType of an existing one-time schedule" classname="Spec one-time: MCP update-schedule" time="0.000385" file="/tests/spec_one_time_schedules.test.ts" line="474" assertions="0">
+        <failure type="AssertionError" />
+      </testcase>
+      <testcase name="[feature] update-schedule rejects changes to a one-time schedule that has already executed" classname="Spec one-time: MCP update-schedule" time="0.000228" file="/tests/spec_one_time_schedules.test.ts" line="488" assertions="0">
+        <failure type="AssertionError" />
+      </testcase>
+    </testsuite>
+  </testsuite>
+</testsuites>
+[eval] reward=0.0000  parser=parse_combined_test_reports  FAIL_TO_PASS: 0/27
+0.000000
+[emit_gates] F2P 0/27  P2P_failed=0  canonical_reward=0.000000
+VERIFIER_EXIT=0
