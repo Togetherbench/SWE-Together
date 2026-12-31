@@ -1,0 +1,51 @@
+--- a/tests/test.sh
++++ b/tests/test.sh
+@@ -68,7 +68,7 @@
+     f2p_pass = sum(1 for t in fail_to_pass if parsed.get(t) == "PASSED")
+     reward = f2p_pass / max(1, len(fail_to_pass))
+     if pass_to_pass:
+-        p2p_fail = sum(1 for t in pass_to_pass if parsed.get(t) and parsed[t] != "PASSED")
++        p2p_fail = sum(1 for t in pass_to_pass if parsed.get(t) != "PASSED")  # missing counts as failure
+         if p2p_fail > 0:
+             print(f"[eval] {p2p_fail} P2P regression(s) — zeroing reward")
+             reward = 0.0
+@@ -118,7 +118,10 @@
+ try:
+     import yaml
+     raw = yaml.safe_load(manifest_path.read_text())
+-except Exception:
++except Exception as _e:
++    # Visible, still non-fatal: reward.txt is unaffected, but the gap is recorded.
++    print(f"[bridge] ERROR: manifest not bridged ({_e!r}); gates.json left as emitted", file=sys.stderr)
++    (LOGS / "bridge_error.txt").write_text(f"manifest not bridged: {_e!r}\n")
+     sys.exit(0)
+ 
+ gates = (raw or {}).get("gates") or []
+@@ -133,16 +136,18 @@
+ existing_ids = set()
+ try:
+     txt = gates_path.read_text().strip()
+-    if txt.startswith("[") or txt.startswith("{"):
++    try:
+         d = json.loads(txt)
+-        if isinstance(d, dict) and "gates" in d:
+-            for g in d["gates"]:
+-                if isinstance(g, dict) and g.get("id"):
+-                    existing_ids.add(g["id"])
+-        elif isinstance(d, list):
+-            for g in d:
+-                if isinstance(g, dict) and g.get("id"):
+-                    existing_ids.add(g["id"])
++    except Exception:
++        d = None  # JSON-lines (multiple documents)
++    if isinstance(d, dict) and "gates" in d:
++        for g in d["gates"]:
++            if isinstance(g, dict) and g.get("id"):
++                existing_ids.add(g["id"])
++    elif isinstance(d, list):
++        for g in d:
++            if isinstance(g, dict) and g.get("id"):
++                existing_ids.add(g["id"])
+     else:
+         for line in txt.splitlines():
+             line = line.strip()
