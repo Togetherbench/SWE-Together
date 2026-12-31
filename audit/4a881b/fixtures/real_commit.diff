@@ -1,0 +1,1512 @@
+diff --git a/new-ui/src/api/types.ts b/new-ui/src/api/types.ts
+index 8a1b54a1d..0c547e027 100644
+--- a/new-ui/src/api/types.ts
++++ b/new-ui/src/api/types.ts
+@@ -304,6 +304,7 @@ export interface ScheduledTask {
+   createdByAgentId?: string;
+   timezone: string;
+   model?: string;
++  scheduleType?: "recurring" | "one_time";
+   createdAt: string;
+   lastUpdatedAt: string;
+ }
+diff --git a/new-ui/src/pages/schedules/[id]/page.tsx b/new-ui/src/pages/schedules/[id]/page.tsx
+index 44d3e7840..d838c6022 100644
+--- a/new-ui/src/pages/schedules/[id]/page.tsx
++++ b/new-ui/src/pages/schedules/[id]/page.tsx
+@@ -199,6 +199,16 @@ export default function ScheduleDetailPage() {
+             {schedule.enabled ? "Enabled" : "Disabled"}
+           </span>
+         </div>
++        <Badge
++          variant="outline"
++          className={`text-[9px] px-1.5 py-0 h-5 font-medium leading-none items-center uppercase ${
++            schedule.scheduleType === "one_time"
++              ? "border-amber-500/30 text-amber-400"
++              : "border-emerald-500/30 text-emerald-400"
++          }`}
++        >
++          {schedule.scheduleType === "one_time" ? "One-time" : "Recurring"}
++        </Badge>
+         {schedule.taskType && (
+           <Badge
+             variant="outline"
+@@ -255,10 +265,27 @@ export default function ScheduleDetailPage() {
+               <CardContent className="space-y-3">
+                 <div>
+                   <span className="text-xs text-muted-foreground uppercase tracking-wide">
+-                    {schedule.cronExpression ? "Cron Expression" : "Interval"}
++                    {schedule.scheduleType === "one_time"
++                      ? schedule.lastRunAt
++                        ? "Executed At"
++                        : "Runs At"
++                      : schedule.cronExpression
++                        ? "Cron Expression"
++                        : "Interval"}
+                   </span>
+                   <div className="flex items-center gap-1.5 mt-0.5">
+-                    {schedule.cronExpression ? (
++                    {schedule.scheduleType === "one_time" ? (
++                      <>
++                        <Timer className="h-4 w-4 text-muted-foreground" />
++                        <span className="text-sm">
++                          {schedule.lastRunAt
++                            ? formatSmartTime(schedule.lastRunAt)
++                            : schedule.nextRunAt
++                              ? formatSmartTime(schedule.nextRunAt)
++                              : "—"}
++                        </span>
++                      </>
++                    ) : schedule.cronExpression ? (
+                       <>
+                         <Clock className="h-4 w-4 text-muted-foreground" />
+                         <code className="text-sm font-mono">{schedule.cronExpression}</code>
+diff --git a/new-ui/src/pages/schedules/page.tsx b/new-ui/src/pages/schedules/page.tsx
+index 1d988eaaf..08bf200c0 100644
+--- a/new-ui/src/pages/schedules/page.tsx
++++ b/new-ui/src/pages/schedules/page.tsx
+@@ -6,6 +6,7 @@ import { useAgents } from "@/api/hooks/use-agents";
+ import { useCreateSchedule, useScheduledTasks, useUpdateSchedule } from "@/api/hooks/use-schedules";
+ import type { ScheduledTask } from "@/api/types";
+ import { DataGrid } from "@/components/shared/data-grid";
++import { Badge } from "@/components/ui/badge";
+ import { Button } from "@/components/ui/button";
+ import {
+   Dialog,
+@@ -332,11 +333,35 @@ export default function SchedulesPage() {
+           <span className="font-semibold">{params.value}</span>
+         ),
+       },
++      {
++        field: "scheduleType",
++        headerName: "Type",
++        width: 110,
++        cellRenderer: (params: { value?: string }) => (
++          <Badge
++            variant="outline"
++            className={`text-[9px] px-1.5 py-0 h-5 font-medium leading-none items-center uppercase ${
++              params.value === "one_time"
++                ? "border-amber-500/30 text-amber-400"
++                : "border-emerald-500/30 text-emerald-400"
++            }`}
++          >
++            {params.value === "one_time" ? "One-time" : "Recurring"}
++          </Badge>
++        ),
++      },
+       {
+         headerName: "Schedule",
+         width: 200,
+         minWidth: 160,
+         valueGetter: (params) => {
++          if (params.data?.scheduleType === "one_time") {
++            return params.data?.nextRunAt
++              ? `at ${formatSmartTime(params.data.nextRunAt)}`
++              : params.data?.lastRunAt
++                ? `ran ${formatSmartTime(params.data.lastRunAt)}`
++                : "—";
++          }
+           if (params.data?.cronExpression) return params.data.cronExpression;
+           if (params.data?.intervalMs) return `every ${formatInterval(params.data.intervalMs)}`;
+           return "—";
+diff --git a/package.json b/package.json
+index e5b8df15d..211a93bb6 100644
+--- a/package.json
++++ b/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@desplega.ai/agent-swarm",
+-  "version": "1.35.4",
++  "version": "1.36.0",
+   "description": "Multi-agent orchestration for Claude Code, Codex, Gemini CLI, and other AI coding assistants",
+   "license": "MIT",
+   "author": "desplega.sh <contact@desplega.sh>",
+diff --git a/src/be/db.ts b/src/be/db.ts
+index 8095483f5..b1f8b743b 100644
+--- a/src/be/db.ts
++++ b/src/be/db.ts
+@@ -3907,6 +3907,7 @@ type ScheduledTaskRow = {
+   lastErrorAt: string | null;
+   lastErrorMessage: string | null;
+   model: string | null;
++  scheduleType: string;
+   createdAt: string;
+   lastUpdatedAt: string;
+ };
+@@ -3932,6 +3933,7 @@ function rowToScheduledTask(row: ScheduledTaskRow): ScheduledTask {
+     lastErrorAt: row.lastErrorAt ?? undefined,
+     lastErrorMessage: row.lastErrorMessage ?? undefined,
+     model: (row.model as "haiku" | "sonnet" | "opus" | null) ?? undefined,
++    scheduleType: row.scheduleType as "recurring" | "one_time",
+     createdAt: row.createdAt,
+     lastUpdatedAt: row.lastUpdatedAt,
+   };
+@@ -3940,6 +3942,8 @@ function rowToScheduledTask(row: ScheduledTaskRow): ScheduledTask {
+ export interface ScheduledTaskFilters {
+   enabled?: boolean;
+   name?: string;
++  scheduleType?: "recurring" | "one_time";
++  hideCompleted?: boolean;
+ }
+ 
+ export function getScheduledTasks(filters?: ScheduledTaskFilters): ScheduledTask[] {
+@@ -3956,6 +3960,15 @@ export function getScheduledTasks(filters?: ScheduledTaskFilters): ScheduledTask
+     params.push(`%${filters.name}%`);
+   }
+ 
++  if (filters?.scheduleType) {
++    query += " AND scheduleType = ?";
++    params.push(filters.scheduleType);
++  }
++
++  if (filters?.hideCompleted !== false) {
++    query += " AND NOT (scheduleType = 'one_time' AND enabled = 0)";
++  }
++
+   query += " ORDER BY name ASC";
+ 
+   return getDb()
+@@ -3993,6 +4006,7 @@ export interface CreateScheduledTaskData {
+   createdByAgentId?: string;
+   timezone?: string;
+   model?: string;
++  scheduleType?: "recurring" | "one_time";
+ }
+ 
+ export function createScheduledTask(data: CreateScheduledTaskData): ScheduledTask {
+@@ -4004,8 +4018,8 @@ export function createScheduledTask(data: CreateScheduledTaskData): ScheduledTas
+       `INSERT INTO scheduled_tasks (
+         id, name, description, cronExpression, intervalMs, taskTemplate,
+         taskType, tags, priority, targetAgentId, enabled, nextRunAt,
+-        createdByAgentId, timezone, model, createdAt, lastUpdatedAt
+-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
++        createdByAgentId, timezone, model, scheduleType, createdAt, lastUpdatedAt
++      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+     )
+     .get(
+       id,
+@@ -4023,6 +4037,7 @@ export function createScheduledTask(data: CreateScheduledTaskData): ScheduledTas
+       data.createdByAgentId ?? null,
+       data.timezone ?? "UTC",
+       data.model ?? null,
++      data.scheduleType ?? "recurring",
+       now,
+       now,
+     );
+@@ -4043,12 +4058,13 @@ export interface UpdateScheduledTaskData {
+   targetAgentId?: string | null;
+   enabled?: boolean;
+   lastRunAt?: string;
+-  nextRunAt?: string;
++  nextRunAt?: string | null;
+   timezone?: string;
+   consecutiveErrors?: number;
+   lastErrorAt?: string | null;
+   lastErrorMessage?: string | null;
+   model?: string | null;
++  scheduleType?: "recurring" | "one_time";
+   lastUpdatedAt?: string;
+ }
+ 
+@@ -4127,6 +4143,10 @@ export function updateScheduledTask(
+     updates.push("model = ?");
+     params.push(data.model);
+   }
++  if (data.scheduleType !== undefined) {
++    updates.push("scheduleType = ?");
++    params.push(data.scheduleType);
++  }
+ 
+   if (updates.length === 0) {
+     return getScheduledTaskById(id);
+diff --git a/src/be/migrations/001_initial.sql b/src/be/migrations/001_initial.sql
+index 4db5bf96f..446fce23a 100644
+--- a/src/be/migrations/001_initial.sql
++++ b/src/be/migrations/001_initial.sql
+@@ -233,9 +233,14 @@ CREATE TABLE IF NOT EXISTS scheduled_tasks (
+     lastErrorAt TEXT,
+     lastErrorMessage TEXT,
+     model TEXT,
++    scheduleType TEXT NOT NULL DEFAULT 'recurring' CHECK(scheduleType IN ('recurring', 'one_time')),
+     createdAt TEXT NOT NULL,
+     lastUpdatedAt TEXT NOT NULL,
+-    CHECK (cronExpression IS NOT NULL OR intervalMs IS NOT NULL)
++    CHECK (
++        (scheduleType = 'recurring' AND (cronExpression IS NOT NULL OR intervalMs IS NOT NULL))
++        OR
++        (scheduleType = 'one_time')
++    )
+ );
+ 
+ CREATE TABLE IF NOT EXISTS swarm_config (
+@@ -364,6 +369,7 @@ CREATE INDEX IF NOT EXISTS idx_inbox_messages_status ON inbox_messages(status);
+ -- scheduled_tasks indexes
+ CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_enabled ON scheduled_tasks(enabled);
+ CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_nextRunAt ON scheduled_tasks(nextRunAt);
++CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_type ON scheduled_tasks(scheduleType);
+ 
+ -- epics indexes
+ CREATE INDEX IF NOT EXISTS idx_epics_status ON epics(status);
+diff --git a/src/be/migrations/002_one_time_schedules.sql b/src/be/migrations/002_one_time_schedules.sql
+new file mode 100644
+index 000000000..330d4b88e
+--- /dev/null
++++ b/src/be/migrations/002_one_time_schedules.sql
+@@ -0,0 +1,59 @@
++-- 002_one_time_schedules.sql
++-- Add scheduleType column to scheduled_tasks and relax CHECK constraint
++-- to allow one-time schedules without cronExpression or intervalMs.
++
++-- Step 1: Rename existing table
++ALTER TABLE scheduled_tasks RENAME TO _scheduled_tasks_old;
++
++-- Step 2: Create new table with scheduleType and updated constraints
++CREATE TABLE scheduled_tasks (
++    id TEXT PRIMARY KEY,
++    name TEXT NOT NULL UNIQUE,
++    description TEXT,
++    cronExpression TEXT,
++    intervalMs INTEGER,
++    taskTemplate TEXT NOT NULL,
++    taskType TEXT,
++    tags TEXT DEFAULT '[]',
++    priority INTEGER DEFAULT 50,
++    targetAgentId TEXT,
++    enabled INTEGER DEFAULT 1,
++    lastRunAt TEXT,
++    nextRunAt TEXT,
++    createdByAgentId TEXT,
++    timezone TEXT DEFAULT 'UTC',
++    consecutiveErrors INTEGER DEFAULT 0,
++    lastErrorAt TEXT,
++    lastErrorMessage TEXT,
++    model TEXT,
++    scheduleType TEXT NOT NULL DEFAULT 'recurring' CHECK(scheduleType IN ('recurring', 'one_time')),
++    createdAt TEXT NOT NULL,
++    lastUpdatedAt TEXT NOT NULL,
++    CHECK (
++        (scheduleType = 'recurring' AND (cronExpression IS NOT NULL OR intervalMs IS NOT NULL))
++        OR
++        (scheduleType = 'one_time')
++    )
++);
++
++-- Step 3: Copy data with explicit columns (all existing schedules are 'recurring')
++INSERT INTO scheduled_tasks (
++    id, name, description, cronExpression, intervalMs, taskTemplate,
++    taskType, tags, priority, targetAgentId, enabled, lastRunAt, nextRunAt,
++    createdByAgentId, timezone, consecutiveErrors, lastErrorAt, lastErrorMessage,
++    model, scheduleType, createdAt, lastUpdatedAt
++)
++SELECT
++    id, name, description, cronExpression, intervalMs, taskTemplate,
++    taskType, tags, priority, targetAgentId, enabled, lastRunAt, nextRunAt,
++    createdByAgentId, timezone, consecutiveErrors, lastErrorAt, lastErrorMessage,
++    model, 'recurring', createdAt, lastUpdatedAt
++FROM _scheduled_tasks_old;
++
++-- Step 4: Drop old table
++DROP TABLE _scheduled_tasks_old;
++
++-- Step 5: Recreate indexes
++CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_enabled ON scheduled_tasks(enabled);
++CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_nextRunAt ON scheduled_tasks(nextRunAt);
++CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_type ON scheduled_tasks(scheduleType);
+diff --git a/src/http/schedules.ts b/src/http/schedules.ts
+index a47e45542..ea57248f4 100644
+--- a/src/http/schedules.ts
++++ b/src/http/schedules.ts
+@@ -40,6 +40,48 @@ export async function handleSchedules(
+       return true;
+     }
+ 
++    const isOneTime = body.scheduleType === "one_time";
++
++    // Validate params based on schedule type
++    if (isOneTime) {
++      if (body.cronExpression || body.intervalMs) {
++        res.writeHead(400, { "Content-Type": "application/json" });
++        res.end(
++          JSON.stringify({
++            error:
++              "One-time schedules cannot use cronExpression or intervalMs. Use delayMs or runAt.",
++          }),
++        );
++        return true;
++      }
++      if (!body.delayMs && !body.runAt) {
++        res.writeHead(400, { "Content-Type": "application/json" });
++        res.end(JSON.stringify({ error: "One-time schedules require either delayMs or runAt." }));
++        return true;
++      }
++      if (body.delayMs && body.runAt) {
++        res.writeHead(400, { "Content-Type": "application/json" });
++        res.end(JSON.stringify({ error: "Provide either delayMs or runAt, not both." }));
++        return true;
++      }
++      if (body.runAt && new Date(body.runAt).getTime() <= Date.now()) {
++        res.writeHead(400, { "Content-Type": "application/json" });
++        res.end(JSON.stringify({ error: "runAt must be in the future." }));
++        return true;
++      }
++    } else {
++      if (body.delayMs || body.runAt) {
++        res.writeHead(400, { "Content-Type": "application/json" });
++        res.end(
++          JSON.stringify({
++            error:
++              "delayMs and runAt are only for one-time schedules. Set scheduleType to 'one_time'.",
++          }),
++        );
++        return true;
++      }
++    }
++
+     // Validate cron expression
+     if (body.cronExpression) {
+       try {
+@@ -72,7 +114,11 @@ export async function handleSchedules(
+     try {
+       // Calculate nextRunAt before creation
+       let nextRunAt: string | undefined;
+-      if (body.enabled !== false) {
++      if (body.enabled === false) {
++        nextRunAt = undefined;
++      } else if (isOneTime) {
++        nextRunAt = body.delayMs ? new Date(Date.now() + body.delayMs).toISOString() : body.runAt;
++      } else {
+         const tempSchedule = {
+           cronExpression: body.cronExpression || null,
+           intervalMs: body.intervalMs || null,
+@@ -98,6 +144,7 @@ export async function handleSchedules(
+         nextRunAt,
+         timezone: body.timezone,
+         model: body.model,
++        scheduleType: body.scheduleType,
+       });
+ 
+       res.writeHead(201, { "Content-Type": "application/json" });
+@@ -141,10 +188,19 @@ export async function handleSchedules(
+           source: "schedule",
+         });
+ 
+-        updateScheduledTask(schedule.id, {
+-          lastRunAt: now,
+-          lastUpdatedAt: now,
+-        });
++        if (schedule.scheduleType === "one_time") {
++          updateScheduledTask(schedule.id, {
++            lastRunAt: now,
++            nextRunAt: null,
++            enabled: false,
++            lastUpdatedAt: now,
++          });
++        } else {
++          updateScheduledTask(schedule.id, {
++            lastRunAt: now,
++            lastUpdatedAt: now,
++          });
++        }
+ 
+         return createdTask;
+       })();
+@@ -192,6 +248,17 @@ export async function handleSchedules(
+       return true;
+     }
+ 
++    // Reject updates on completed one-time schedules
++    if (existing.scheduleType === "one_time" && !existing.enabled && existing.lastRunAt) {
++      res.writeHead(400, { "Content-Type": "application/json" });
++      res.end(
++        JSON.stringify({
++          error: "One-time schedule has already executed. Create a new one instead.",
++        }),
++      );
++      return true;
++    }
++
+     // Validate new cron expression if provided
+     if (body.cronExpression) {
+       try {
+@@ -225,21 +292,28 @@ export async function handleSchedules(
+ 
+     // Recalculate nextRunAt when timing fields or enabled status changes
+     const newEnabled = body.enabled !== undefined ? body.enabled : existing.enabled;
+-    if (!newEnabled) {
+-      body.nextRunAt = null;
+-    } else if (
+-      body.cronExpression !== undefined ||
+-      body.intervalMs !== undefined ||
+-      (body.enabled === true && !existing.enabled)
+-    ) {
+-      const merged = {
+-        cronExpression: body.cronExpression ?? existing.cronExpression,
+-        intervalMs: body.intervalMs ?? existing.intervalMs,
+-        timezone: body.timezone ?? existing.timezone,
+-      };
+-      if (merged.cronExpression || merged.intervalMs) {
+-        // biome-ignore lint/suspicious/noExplicitAny: need partial ScheduledTask for calculateNextRun
+-        body.nextRunAt = calculateNextRun(merged as any);
++    if (existing.scheduleType === "one_time") {
++      // One-time schedules: no recalculation via cron/interval
++      if (!newEnabled) {
++        body.nextRunAt = null;
++      }
++    } else {
++      if (!newEnabled) {
++        body.nextRunAt = null;
++      } else if (
++        body.cronExpression !== undefined ||
++        body.intervalMs !== undefined ||
++        (body.enabled === true && !existing.enabled)
++      ) {
++        const merged = {
++          cronExpression: body.cronExpression ?? existing.cronExpression,
++          intervalMs: body.intervalMs ?? existing.intervalMs,
++          timezone: body.timezone ?? existing.timezone,
++        };
++        if (merged.cronExpression || merged.intervalMs) {
++          // biome-ignore lint/suspicious/noExplicitAny: need partial ScheduledTask for calculateNextRun
++          body.nextRunAt = calculateNextRun(merged as any);
++        }
+       }
+     }
+ 
+diff --git a/src/http/stats.ts b/src/http/stats.ts
+index 4637f0da1..ef63239be 100644
+--- a/src/http/stats.ts
++++ b/src/http/stats.ts
+@@ -81,9 +81,13 @@ export async function handleStats(
+   if (matchRoute(req.method, pathSegments, "GET", ["api", "scheduled-tasks"], true)) {
+     const enabledParam = queryParams.get("enabled");
+     const name = queryParams.get("name");
++    const scheduleType = queryParams.get("scheduleType") as "recurring" | "one_time" | null;
++    const hideCompletedParam = queryParams.get("hideCompleted");
+     const scheduledTasks = getScheduledTasks({
+       enabled: enabledParam !== null ? enabledParam === "true" : undefined,
+       name: name || undefined,
++      scheduleType: scheduleType || undefined,
++      hideCompleted: hideCompletedParam !== null ? hideCompletedParam !== "false" : undefined,
+     });
+     res.writeHead(200, { "Content-Type": "application/json" });
+     res.end(JSON.stringify({ scheduledTasks }));
+diff --git a/src/scheduler/scheduler.test.ts b/src/scheduler/scheduler.test.ts
+index f822c2aba..32ffed5a9 100644
+--- a/src/scheduler/scheduler.test.ts
++++ b/src/scheduler/scheduler.test.ts
+@@ -108,6 +108,7 @@ describe("calculateNextRun", () => {
+       enabled: true,
+       timezone: "UTC",
+       consecutiveErrors: 0,
++      scheduleType: "recurring" as const,
+       createdAt: new Date().toISOString(),
+       lastUpdatedAt: new Date().toISOString(),
+     } as Parameters<typeof calculateNextRun>[0];
+diff --git a/src/scheduler/scheduler.ts b/src/scheduler/scheduler.ts
+index dd9c90482..cc6250ed1 100644
+--- a/src/scheduler/scheduler.ts
++++ b/src/scheduler/scheduler.ts
+@@ -43,14 +43,27 @@ async function recoverMissedSchedules(): Promise<void> {
+           source: "schedule",
+         });
+ 
+-        const nextRun = calculateNextRun(schedule, now);
+-        updateScheduledTask(schedule.id, {
+-          lastRunAt: now.toISOString(),
+-          nextRunAt: nextRun,
+-          lastUpdatedAt: now.toISOString(),
+-        });
++        if (schedule.scheduleType === "one_time") {
++          updateScheduledTask(schedule.id, {
++            lastRunAt: now.toISOString(),
++            nextRunAt: null,
++            enabled: false,
++            lastUpdatedAt: now.toISOString(),
++          });
++        } else {
++          const nextRun = calculateNextRun(schedule, now);
++          updateScheduledTask(schedule.id, {
++            lastRunAt: now.toISOString(),
++            nextRunAt: nextRun,
++            lastUpdatedAt: now.toISOString(),
++          });
++        }
+       });
+       tx();
++
++      if (schedule.scheduleType === "one_time") {
++        console.log(`[Scheduler] One-time schedule "${schedule.name}" recovered and auto-disabled`);
++      }
+     } catch (err) {
+       console.error(`[Scheduler] Error recovering "${schedule.name}":`, err);
+     }
+@@ -120,12 +133,24 @@ async function executeSchedule(schedule: ScheduledTask): Promise<void> {
+         source: "schedule",
+       });
+ 
++      if (schedule.scheduleType === "one_time") {
++        updateScheduledTask(schedule.id, {
++          lastRunAt: now,
++          nextRunAt: null,
++          enabled: false,
++          lastUpdatedAt: now,
++          consecutiveErrors: 0,
++          lastErrorAt: null,
++          lastErrorMessage: null,
++        });
++        return null;
++      }
++
+       const nextRun = calculateNextRun(schedule, new Date());
+       updateScheduledTask(schedule.id, {
+         lastRunAt: now,
+         nextRunAt: nextRun,
+         lastUpdatedAt: now,
+-        // Reset error tracking on success
+         consecutiveErrors: 0,
+         lastErrorAt: null,
+         lastErrorMessage: null,
+@@ -135,7 +160,11 @@ async function executeSchedule(schedule: ScheduledTask): Promise<void> {
+     });
+ 
+     const nextRun = tx();
+-    console.log(`[Scheduler] Executed schedule "${schedule.name}", next run: ${nextRun}`);
++    if (schedule.scheduleType === "one_time") {
++      console.log(`[Scheduler] Executed one-time schedule "${schedule.name}", auto-disabled`);
++    } else {
++      console.log(`[Scheduler] Executed schedule "${schedule.name}", next run: ${nextRun}`);
++    }
+   } catch (err) {
+     const errorCount = (schedule.consecutiveErrors ?? 0) + 1;
+     const now = new Date();
+@@ -160,7 +189,12 @@ async function executeSchedule(schedule: ScheduledTask): Promise<void> {
+       lastUpdatedAt: now.toISOString(),
+     };
+ 
+-    if (errorCount >= MAX_CONSECUTIVE_ERRORS) {
++    if (schedule.scheduleType === "one_time") {
++      updates.enabled = false;
++      console.warn(
++        `[Scheduler] One-time schedule "${schedule.name}" failed, auto-disabled: ${errorMsg}`,
++      );
++    } else if (errorCount >= MAX_CONSECUTIVE_ERRORS) {
+       updates.enabled = false;
+       console.warn(
+         `[Scheduler] Auto-disabled "${schedule.name}" after ${errorCount} consecutive errors`,
+@@ -259,14 +293,29 @@ export async function runScheduleNow(scheduleId: string): Promise<void> {
+       source: "schedule",
+     });
+ 
+-    // Only update lastRunAt, not nextRunAt (to not affect regular schedule)
+-    updateScheduledTask(schedule.id, {
+-      lastRunAt: now,
+-      lastUpdatedAt: now,
+-    });
++    if (schedule.scheduleType === "one_time") {
++      updateScheduledTask(schedule.id, {
++        lastRunAt: now,
++        nextRunAt: null,
++        enabled: false,
++        lastUpdatedAt: now,
++      });
++    } else {
++      // Only update lastRunAt, not nextRunAt (to not affect regular schedule)
++      updateScheduledTask(schedule.id, {
++        lastRunAt: now,
++        lastUpdatedAt: now,
++      });
++    }
+   });
+ 
+   tx();
+ 
+-  console.log(`[Scheduler] Manually executed schedule "${schedule.name}"`);
++  if (schedule.scheduleType === "one_time") {
++    console.log(
++      `[Scheduler] Manually executed one-time schedule "${schedule.name}", auto-disabled`,
++    );
++  } else {
++    console.log(`[Scheduler] Manually executed schedule "${schedule.name}"`);
++  }
+ }
+diff --git a/src/tests/scheduled-tasks.test.ts b/src/tests/scheduled-tasks.test.ts
+index 48a7804c7..42bbde903 100644
+--- a/src/tests/scheduled-tasks.test.ts
++++ b/src/tests/scheduled-tasks.test.ts
+@@ -498,4 +498,108 @@ describe("Scheduled Tasks Integration", () => {
+       expect(tasks.count).toBe(2);
+     });
+   });
++
++  describe("One-Time Schedules", () => {
++    test("create one-time schedule with delayMs computes nextRunAt", () => {
++      const before = Date.now();
++      const schedule = createScheduledTask({
++        name: "one-time-delay-test",
++        taskTemplate: "One-time delay task",
++        scheduleType: "one_time",
++        nextRunAt: new Date(before + 60000).toISOString(),
++        createdByAgentId: testAgent.id,
++      });
++
++      expect(schedule.scheduleType).toBe("one_time");
++      expect(schedule.nextRunAt).toBeDefined();
++      expect(schedule.enabled).toBe(true);
++      expect(schedule.cronExpression).toBeUndefined();
++      expect(schedule.intervalMs).toBeUndefined();
++    });
++
++    test("create one-time schedule with runAt stores nextRunAt", () => {
++      const runAt = new Date(Date.now() + 120000).toISOString();
++      const schedule = createScheduledTask({
++        name: "one-time-runat-test",
++        taskTemplate: "One-time runAt task",
++        scheduleType: "one_time",
++        nextRunAt: runAt,
++        createdByAgentId: testAgent.id,
++      });
++
++      expect(schedule.scheduleType).toBe("one_time");
++      expect(schedule.nextRunAt).toBe(runAt);
++    });
++
++    test("one-time schedule does not require cronExpression or intervalMs", () => {
++      const schedule = createScheduledTask({
++        name: "one-time-no-cron-test",
++        taskTemplate: "No cron needed",
++        scheduleType: "one_time",
++        nextRunAt: new Date(Date.now() + 60000).toISOString(),
++      });
++
++      expect(schedule.scheduleType).toBe("one_time");
++      expect(schedule.cronExpression).toBeUndefined();
++      expect(schedule.intervalMs).toBeUndefined();
++    });
++
++    test("executing one-time schedule auto-disables it", async () => {
++      const schedule = createScheduledTask({
++        name: "one-time-exec-test",
++        taskTemplate: "Execute and disable",
++        scheduleType: "one_time",
++        nextRunAt: new Date(Date.now() - 1000).toISOString(), // due now
++        createdByAgentId: testAgent.id,
++      });
++
++      // Run it manually
++      await runScheduleNow(schedule.id);
++
++      const updated = getScheduledTaskById(schedule.id);
++      expect(updated).not.toBeNull();
++      expect(updated!.enabled).toBe(false);
++      expect(updated!.lastRunAt).toBeDefined();
++      expect(updated!.nextRunAt).toBeUndefined();
++    });
++
++    test("one-time schedules hidden by default in list", () => {
++      // The executed one-time schedule from the previous test should be hidden
++      const allSchedules = getScheduledTasks({ hideCompleted: true });
++      const executedOneTime = allSchedules.find((s) => s.name === "one-time-exec-test");
++      expect(executedOneTime).toBeUndefined();
++
++      // But visible when hideCompleted is false
++      const allIncluding = getScheduledTasks({ hideCompleted: false });
++      const found = allIncluding.find((s) => s.name === "one-time-exec-test");
++      expect(found).toBeDefined();
++      expect(found!.scheduleType).toBe("one_time");
++    });
++
++    test("filter by scheduleType works", () => {
++      const oneTimeOnly = getScheduledTasks({
++        scheduleType: "one_time",
++        hideCompleted: false,
++      });
++      expect(oneTimeOnly.length).toBeGreaterThan(0);
++      for (const s of oneTimeOnly) {
++        expect(s.scheduleType).toBe("one_time");
++      }
++
++      const recurringOnly = getScheduledTasks({ scheduleType: "recurring" });
++      for (const s of recurringOnly) {
++        expect(s.scheduleType).toBe("recurring");
++      }
++    });
++
++    test("existing recurring schedules default to scheduleType recurring", () => {
++      const schedule = createScheduledTask({
++        name: "recurring-default-test",
++        taskTemplate: "Should be recurring",
++        cronExpression: "0 * * * *",
++      });
++
++      expect(schedule.scheduleType).toBe("recurring");
++    });
++  });
+ });
+diff --git a/src/tools/schedules/create-schedule.ts b/src/tools/schedules/create-schedule.ts
+index 844686af2..37d266d1e 100644
+--- a/src/tools/schedules/create-schedule.ts
++++ b/src/tools/schedules/create-schedule.ts
+@@ -12,7 +12,7 @@ export const registerCreateScheduleTool = (server: McpServer) => {
+       title: "Create Scheduled Task",
+       annotations: { destructiveHint: false },
+       description:
+-        "Create a new scheduled task that will automatically create agent tasks at specified intervals. Either cronExpression or intervalMs must be provided.",
++        "Create a new scheduled task. For recurring: provide cronExpression or intervalMs. For one-time: provide delayMs or runAt with scheduleType 'one_time'.",
+       inputSchema: z.object({
+         name: z
+           .string()
+@@ -23,16 +23,32 @@ export const registerCreateScheduleTool = (server: McpServer) => {
+           .string()
+           .min(1)
+           .describe("The task description that will be created each time"),
++        scheduleType: z
++          .enum(["recurring", "one_time"])
++          .default("recurring")
++          .optional()
++          .describe("Schedule type: 'recurring' (default) or 'one_time'"),
+         cronExpression: z
+           .string()
+           .optional()
+-          .describe("Cron expression (e.g., '0 9 * * *' for daily at 9 AM)"),
++          .describe("Cron expression for recurring schedules (e.g., '0 9 * * *')"),
+         intervalMs: z
+           .number()
+           .int()
+           .positive()
+           .optional()
+-          .describe("Interval in milliseconds (e.g., 3600000 for hourly)"),
++          .describe("Interval in milliseconds for recurring schedules (e.g., 3600000 for hourly)"),
++        delayMs: z
++          .number()
++          .int()
++          .positive()
++          .optional()
++          .describe("Delay in milliseconds for one-time schedules (e.g., 1800000 for 30 min)"),
++        runAt: z
++          .string()
++          .datetime()
++          .optional()
++          .describe("ISO datetime for one-time schedules (e.g., '2026-03-06T15:00:00Z')"),
+         description: z.string().optional().describe("Human-readable description of the schedule"),
+         taskType: z
+           .string()
+@@ -88,6 +104,7 @@ export const registerCreateScheduleTool = (server: McpServer) => {
+             createdByAgentId: z.string().optional(),
+             timezone: z.string(),
+             model: z.string().optional(),
++            scheduleType: z.string(),
+             createdAt: z.string(),
+             lastUpdatedAt: z.string(),
+           })
+@@ -98,8 +115,11 @@ export const registerCreateScheduleTool = (server: McpServer) => {
+       {
+         name,
+         taskTemplate,
++        scheduleType,
+         cronExpression,
+         intervalMs,
++        delayMs,
++        runAt,
+         description,
+         taskType,
+         tags,
+@@ -122,17 +142,89 @@ export const registerCreateScheduleTool = (server: McpServer) => {
+         };
+       }
+ 
+-      // Validate that either cronExpression or intervalMs is provided
+-      if (!cronExpression && !intervalMs) {
+-        return {
+-          content: [
+-            { type: "text", text: "Either cronExpression or intervalMs must be provided." },
+-          ],
+-          structuredContent: {
+-            success: false,
+-            message: "Either cronExpression or intervalMs must be provided.",
+-          },
+-        };
++      const isOneTime = scheduleType === "one_time";
++
++      // Validate params based on schedule type
++      if (isOneTime) {
++        if (cronExpression || intervalMs) {
++          return {
++            content: [
++              {
++                type: "text",
++                text: "One-time schedules cannot use cronExpression or intervalMs. Use delayMs or runAt instead.",
++              },
++            ],
++            structuredContent: {
++              success: false,
++              message:
++                "One-time schedules cannot use cronExpression or intervalMs. Use delayMs or runAt instead.",
++            },
++          };
++        }
++        if (!delayMs && !runAt) {
++          return {
++            content: [
++              {
++                type: "text",
++                text: "One-time schedules require either delayMs or runAt.",
++              },
++            ],
++            structuredContent: {
++              success: false,
++              message: "One-time schedules require either delayMs or runAt.",
++            },
++          };
++        }
++        if (delayMs && runAt) {
++          return {
++            content: [
++              {
++                type: "text",
++                text: "Provide either delayMs or runAt, not both.",
++              },
++            ],
++            structuredContent: {
++              success: false,
++              message: "Provide either delayMs or runAt, not both.",
++            },
++          };
++        }
++        if (runAt && new Date(runAt).getTime() <= Date.now()) {
++          return {
++            content: [{ type: "text", text: "runAt must be in the future." }],
++            structuredContent: {
++              success: false,
++              message: "runAt must be in the future.",
++            },
++          };
++        }
++      } else {
++        if (delayMs || runAt) {
++          return {
++            content: [
++              {
++                type: "text",
++                text: "delayMs and runAt are only for one-time schedules. Set scheduleType to 'one_time'.",
++              },
++            ],
++            structuredContent: {
++              success: false,
++              message:
++                "delayMs and runAt are only for one-time schedules. Set scheduleType to 'one_time'.",
++            },
++          };
++        }
++        if (!cronExpression && !intervalMs) {
++          return {
++            content: [
++              { type: "text", text: "Either cronExpression or intervalMs must be provided." },
++            ],
++            structuredContent: {
++              success: false,
++              message: "Either cronExpression or intervalMs must be provided.",
++            },
++          };
++        }
+       }
+ 
+       // Validate cron expression syntax
+@@ -179,14 +271,19 @@ export const registerCreateScheduleTool = (server: McpServer) => {
+ 
+       try {
+         // Calculate initial nextRunAt
+-        const tempSchedule = {
+-          cronExpression,
+-          intervalMs,
+-          timezone: timezone || "UTC",
+-        } as Parameters<typeof calculateNextRun>[0];
+-
+-        const nextRunAt =
+-          enabled !== false ? calculateNextRun(tempSchedule, new Date()) : undefined;
++        let nextRunAt: string | undefined;
++        if (enabled === false) {
++          nextRunAt = undefined;
++        } else if (isOneTime) {
++          nextRunAt = delayMs ? new Date(Date.now() + delayMs).toISOString() : runAt!;
++        } else {
++          const tempSchedule = {
++            cronExpression,
++            intervalMs,
++            timezone: timezone || "UTC",
++          } as Parameters<typeof calculateNextRun>[0];
++          nextRunAt = calculateNextRun(tempSchedule, new Date());
++        }
+ 
+         const schedule = createScheduledTask({
+           name,
+@@ -203,14 +300,17 @@ export const registerCreateScheduleTool = (server: McpServer) => {
+           nextRunAt,
+           createdByAgentId: requestInfo.agentId,
+           model,
++          scheduleType: scheduleType ?? "recurring",
+         });
+ 
+-        const scheduleType = cronExpression || `every ${intervalMs}ms`;
++        const scheduleDesc = isOneTime
++          ? `one-time at ${schedule.nextRunAt}`
++          : cronExpression || `every ${intervalMs}ms`;
+         return {
+           content: [
+             {
+               type: "text",
+-              text: `Created schedule "${name}" (${scheduleType}). Next run: ${schedule.nextRunAt || "disabled"}`,
++              text: `Created schedule "${name}" (${scheduleDesc}). Next run: ${schedule.nextRunAt || "disabled"}`,
+             },
+           ],
+           structuredContent: {
+diff --git a/src/tools/schedules/list-schedules.ts b/src/tools/schedules/list-schedules.ts
+index 63d0dfaf0..5c977f2d9 100644
+--- a/src/tools/schedules/list-schedules.ts
++++ b/src/tools/schedules/list-schedules.ts
+@@ -15,6 +15,15 @@ export const registerListSchedulesTool = (server: McpServer) => {
+       inputSchema: z.object({
+         enabled: z.boolean().optional().describe("Filter by enabled status"),
+         name: z.string().optional().describe("Filter by name (partial match)"),
++        scheduleType: z
++          .enum(["recurring", "one_time"])
++          .optional()
++          .describe("Filter by schedule type"),
++        hideCompleted: z
++          .boolean()
++          .default(true)
++          .optional()
++          .describe("Hide completed one-time schedules (default: true)"),
+       }),
+       outputSchema: z.object({
+         yourAgentId: z.string().uuid().optional(),
+@@ -37,6 +46,7 @@ export const registerListSchedulesTool = (server: McpServer) => {
+             nextRunAt: z.string().optional(),
+             createdByAgentId: z.string().optional(),
+             timezone: z.string(),
++            scheduleType: z.string(),
+             createdAt: z.string(),
+             lastUpdatedAt: z.string(),
+           }),
+@@ -44,7 +54,7 @@ export const registerListSchedulesTool = (server: McpServer) => {
+         count: z.number(),
+       }),
+     },
+-    async ({ enabled, name }, requestInfo, _meta) => {
++    async ({ enabled, name, scheduleType, hideCompleted }, requestInfo, _meta) => {
+       if (!requestInfo.agentId) {
+         return {
+           content: [{ type: "text", text: 'Agent ID not found. Set the "X-Agent-ID" header.' }],
+@@ -58,7 +68,7 @@ export const registerListSchedulesTool = (server: McpServer) => {
+       }
+ 
+       try {
+-        const schedules = getScheduledTasks({ enabled, name });
++        const schedules = getScheduledTasks({ enabled, name, scheduleType, hideCompleted });
+         const count = schedules.length;
+         const statusSummary =
+           count === 0 ? "No schedules found." : `Found ${count} schedule${count === 1 ? "" : "s"}.`;
+@@ -66,10 +76,14 @@ export const registerListSchedulesTool = (server: McpServer) => {
+         // Format for text output
+         const scheduleList = schedules
+           .map((s) => {
+-            const schedule = s.cronExpression || `every ${s.intervalMs}ms`;
++            const type = s.scheduleType === "one_time" ? "one-time" : "recurring";
++            const schedule =
++              s.scheduleType === "one_time"
++                ? `runs at ${s.nextRunAt || s.lastRunAt || "unknown"}`
++                : s.cronExpression || `every ${s.intervalMs}ms`;
+             const status = s.enabled ? "enabled" : "disabled";
+             const nextRun = s.nextRunAt ? `next: ${s.nextRunAt}` : "not scheduled";
+-            return `- ${s.name} (${status}) [${schedule}] ${nextRun}`;
++            return `- ${s.name} (${status}, ${type}) [${schedule}] ${nextRun}`;
+           })
+           .join("\n");
+ 
+diff --git a/src/tools/schedules/update-schedule.ts b/src/tools/schedules/update-schedule.ts
+index d5284b1cc..8d9c470cb 100644
+--- a/src/tools/schedules/update-schedule.ts
++++ b/src/tools/schedules/update-schedule.ts
+@@ -60,6 +60,7 @@ export const registerUpdateScheduleTool = (server: McpServer) => {
+             createdByAgentId: z.string().optional(),
+             timezone: z.string(),
+             model: z.string().optional(),
++            scheduleType: z.string(),
+             createdAt: z.string(),
+             lastUpdatedAt: z.string(),
+           })
+@@ -128,6 +129,22 @@ export const registerUpdateScheduleTool = (server: McpServer) => {
+         };
+       }
+ 
++      // Reject updates on completed one-time schedules
++      if (schedule.scheduleType === "one_time" && !schedule.enabled && schedule.lastRunAt) {
++        return {
++          content: [
++            {
++              type: "text",
++              text: `One-time schedule "${schedule.name}" has already executed. Create a new one instead.`,
++            },
++          ],
++          structuredContent: {
++            success: false,
++            message: `One-time schedule "${schedule.name}" has already executed. Create a new one instead.`,
++          },
++        };
++      }
++
+       // Validate new cron expression if provided
+       if (cronExpression) {
+         try {
+@@ -191,23 +208,29 @@ export const registerUpdateScheduleTool = (server: McpServer) => {
+         if (enabled !== undefined) updateData.enabled = enabled;
+         if (model !== undefined) updateData.model = model;
+ 
+-        // Recalculate nextRunAt if cron/interval/timezone changes or schedule is re-enabled
+-        const needsNextRunRecalc =
+-          cronExpression !== undefined ||
+-          intervalMs !== undefined ||
+-          timezone !== undefined ||
+-          (enabled === true && !schedule.enabled);
+-
+-        if (needsNextRunRecalc && enabled !== false) {
+-          const tempSchedule = {
+-            cronExpression: cronExpression ?? schedule.cronExpression,
+-            intervalMs: intervalMs ?? schedule.intervalMs,
+-            timezone: timezone ?? schedule.timezone,
+-          } as Parameters<typeof calculateNextRun>[0];
+-          updateData.nextRunAt = calculateNextRun(tempSchedule, new Date());
+-        } else if (enabled === false) {
+-          // When disabling, clear nextRunAt
+-          updateData.nextRunAt = undefined;
++        // Recalculate nextRunAt based on schedule type
++        if (schedule.scheduleType === "one_time") {
++          // One-time schedules: no recalculation of nextRunAt via cron/interval
++          if (enabled === false) {
++            updateData.nextRunAt = undefined;
++          }
++        } else {
++          const needsNextRunRecalc =
++            cronExpression !== undefined ||
++            intervalMs !== undefined ||
++            timezone !== undefined ||
++            (enabled === true && !schedule.enabled);
++
++          if (needsNextRunRecalc && enabled !== false) {
++            const tempSchedule = {
++              cronExpression: cronExpression ?? schedule.cronExpression,
++              intervalMs: intervalMs ?? schedule.intervalMs,
++              timezone: timezone ?? schedule.timezone,
++            } as Parameters<typeof calculateNextRun>[0];
++            updateData.nextRunAt = calculateNextRun(tempSchedule, new Date());
++          } else if (enabled === false) {
++            updateData.nextRunAt = undefined;
++          }
+         }
+ 
+         const updated = updateScheduledTask(schedule.id, updateData);
+diff --git a/src/types.ts b/src/types.ts
+index b559d178b..6aa177967 100644
+--- a/src/types.ts
++++ b/src/types.ts
+@@ -374,12 +374,19 @@ export const ScheduledTaskSchema = z
+     lastErrorAt: z.iso.datetime().optional(),
+     lastErrorMessage: z.string().optional(),
+     model: z.enum(["haiku", "sonnet", "opus"]).optional(),
++    scheduleType: z.enum(["recurring", "one_time"]).default("recurring"),
+     createdAt: z.iso.datetime(),
+     lastUpdatedAt: z.iso.datetime(),
+   })
+-  .refine((data) => data.cronExpression || data.intervalMs, {
+-    message: "Either cronExpression or intervalMs must be provided",
+-  });
++  .refine(
++    (data) => {
++      if (data.scheduleType === "one_time") return true;
++      return data.cronExpression || data.intervalMs;
++    },
++    {
++      message: "Either cronExpression or intervalMs must be provided for recurring schedules",
++    },
++  );
+ 
+ export type ScheduledTask = z.infer<typeof ScheduledTaskSchema>;
+ 
+diff --git a/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md
+new file mode 100644
+index 000000000..2823eb73b
+--- /dev/null
++++ b/thoughts/taras/plans/2026-03-06-one-time-scheduled-tasks.md
+@@ -0,0 +1,373 @@
++---
++date: 2026-03-06T12:00:00Z
++topic: "One-Time Scheduled Tasks"
++type: plan
++status: draft
++---
++
++# One-Time Scheduled Tasks
++
++## Overview
++
++Extend the existing schedules system to support one-time (delayed) tasks — e.g., "do this in 30 minutes." A new `scheduleType` column distinguishes recurring from one-time schedules. One-time schedules auto-disable after execution and don't require a cron expression or interval.
++
++## Current State
++
++- `scheduled_tasks` table stores recurring schedules with `cronExpression` or `intervalMs` (at least one required via CHECK constraint)
++- Scheduler polls every 10s, finds due schedules (`nextRunAt <= now`), creates tasks, then recalculates `nextRunAt`
++- After execution, `calculateNextRun()` always computes the next occurrence — no concept of "run once and stop"
++- MCP tools: `create-schedule`, `update-schedule`, `delete-schedule`, `list-schedules`, `run-schedule-now`
++- UI: schedule list/detail pages in `new-ui/`
++
++## Desired End State
++
++- Agents can create one-time schedules: `create-schedule --name "deploy-reminder" --taskTemplate "Deploy staging" --delayMs 1800000` (30 min from now)
++- Alternatively: `--runAt "2026-03-06T15:00:00Z"` for an absolute time
++- One-time schedules appear in the schedules list with a distinct type indicator
++- After execution, one-time schedules auto-disable (set `enabled = 0`) and don't recalculate `nextRunAt`
++- The CHECK constraint is relaxed: one-time schedules don't need `cronExpression` or `intervalMs`
++- Existing recurring schedules are unaffected (backward compatible)
++
++## Design Decisions
++
++**Column name**: `scheduleType TEXT NOT NULL DEFAULT 'recurring' CHECK(scheduleType IN ('recurring', 'one_time'))` — clear, extensible, and easy to query. The column is NOT optional (`NOT NULL`). Existing schedules get `'recurring'` automatically via the `DEFAULT` value during migration (the `INSERT ... SELECT *, 'recurring'` copies all rows with the explicit value). For the MCP/API input, the parameter defaults to `'recurring'` so existing callers are unaffected.
++
++**Input params**: Accept `delayMs` (relative) or `runAt` (absolute ISO datetime) on `create-schedule`. These are NOT stored columns — they compute `nextRunAt` at creation time. `delayMs` and `runAt` are mutually exclusive with `cronExpression`/`intervalMs` for one-time schedules.
++
++**Auto-cleanup**: One-time schedules are auto-disabled after execution, NOT deleted. This preserves history and lets agents see what ran. The `lastRunAt` timestamp serves as proof of execution.
++
++**Default filtering**: The API and UI should hide executed one-time schedules by default (i.e., where `scheduleType = 'one_time' AND enabled = 0`). The API `GET /api/schedules` and `list-schedules` MCP tool will add a `hideCompleted` filter (default `true`) that excludes these. The UI will have a "Show completed one-time" toggle to reveal them.
++
++**Validation**: For `scheduleType = 'one_time'`, exactly one of `delayMs` or `runAt` must be provided (and no cron/interval). For `scheduleType = 'recurring'` (default), existing validation applies (cron or interval required).
++
++---
++
++## Phase 1: Database Migration
++
++Add `scheduleType` column and relax the CHECK constraint.
++
++### Files to modify:
++- `src/be/migrations/` — new migration file
++
++### Steps:
++
++1. Create `src/be/migrations/NNN_one_time_schedules.sql` (next number after highest existing):
++
++```sql
++-- Add scheduleType column
++-- The existing CHECK (cronExpression IS NOT NULL OR intervalMs IS NOT NULL)
++-- blocks one-time schedules. We must recreate the table.
++
++-- Step 1: Rename existing table
++ALTER TABLE scheduled_tasks RENAME TO _scheduled_tasks_old;
++
++-- Step 2: Create new table with updated constraints
++CREATE TABLE scheduled_tasks (
++    id TEXT PRIMARY KEY,
++    name TEXT NOT NULL UNIQUE,
++    description TEXT,
++    cronExpression TEXT,
++    intervalMs INTEGER,
++    taskTemplate TEXT NOT NULL,
++    taskType TEXT,
++    tags TEXT DEFAULT '[]',
++    priority INTEGER DEFAULT 50,
++    targetAgentId TEXT,
++    enabled INTEGER DEFAULT 1,
++    lastRunAt TEXT,
++    nextRunAt TEXT,
++    createdByAgentId TEXT,
++    timezone TEXT DEFAULT 'UTC',
++    consecutiveErrors INTEGER DEFAULT 0,
++    lastErrorAt TEXT,
++    lastErrorMessage TEXT,
++    model TEXT,
++    scheduleType TEXT NOT NULL DEFAULT 'recurring' CHECK(scheduleType IN ('recurring', 'one_time')),
++    createdAt TEXT NOT NULL,
++    lastUpdatedAt TEXT NOT NULL,
++    CHECK (
++        (scheduleType = 'recurring' AND (cronExpression IS NOT NULL OR intervalMs IS NOT NULL))
++        OR
++        (scheduleType = 'one_time')
++    )
++);
++
++-- Step 3: Copy data (all existing schedules are 'recurring')
++INSERT INTO scheduled_tasks SELECT *, 'recurring' FROM _scheduled_tasks_old;
++
++-- Step 4: Drop old table
++DROP TABLE _scheduled_tasks_old;
++
++-- Step 5: Recreate indexes
++CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_enabled ON scheduled_tasks(enabled);
++CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_nextRunAt ON scheduled_tasks(nextRunAt);
++CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_type ON scheduled_tasks(scheduleType);
++```
++
++2. Also update `001_initial.sql` to include `scheduleType` in the CREATE TABLE for fresh DBs (the migration runner's bootstrap logic handles existing DBs).
++
++3. Update `src/be/db.ts`:
++   - Add `scheduleType` to `ScheduledTaskRow` type (~line 3890)
++   - Add `scheduleType` to `rowToScheduledTask()` mapping (~line 3914)
++   - Add `scheduleType` to `CreateScheduledTaskData` interface (~line 3981)
++   - Add `scheduleType` to `createScheduledTask()` INSERT (~line 3998)
++   - Add `scheduleType` to `UpdateScheduledTaskData` interface (~line 4034)
++   - Add `scheduleType` to `updateScheduledTask()` SET handling (~line 4055)
++
++4. Update `src/types.ts`:
++   - Add `scheduleType` to `ScheduledTaskSchema` (~line 356)
++   - Adjust the `.refine()` to account for one-time schedules (~line 380)
++
++### Success Criteria:
++
++#### Automated Verification:
++- [x] Fresh DB starts clean: `rm agent-swarm-db.sqlite && bun run start:http` (starts without errors)
++- [x] Existing DB migrates: `bun run start:http` (starts without errors with existing DB)
++- [x] Type check passes: `bun run tsc:check`
++- [x] Lint passes: `bun run lint:fix`
++
++#### Manual Verification:
++- [x] Query `SELECT sql FROM sqlite_master WHERE name='scheduled_tasks'` — confirms new CHECK and `scheduleType` column
++- [x] Existing schedules have `scheduleType = 'recurring'` after migration
++
++**Implementation Note**: Pause for verification before proceeding to Phase 2.
++
++---
++
++## Phase 2: Scheduler Logic for One-Time Execution
++
++Modify the scheduler to handle one-time schedules: execute once, then auto-disable.
++
++### Files to modify:
++- `src/scheduler/scheduler.ts`
++
++### Steps:
++
++1. In `executeSchedule()` (~line 107): After creating the task, check `schedule.scheduleType`:
++   - If `'one_time'`: set `enabled = false`, `nextRunAt = null`, update `lastRunAt`. Do NOT call `calculateNextRun()`.
++   - If `'recurring'` (default): existing behavior — call `calculateNextRun()` and update `nextRunAt`.
++
++2. In `recoverMissedSchedules()` (~line 19): Same one-time check — auto-disable after recovery run instead of recalculating next run.
++
++3. In `runScheduleNow()` (~line 237): After creating the task, if `schedule.scheduleType === 'one_time'`, auto-disable (set `enabled = false`, clear `nextRunAt`). Manual runs of one-time schedules should also mark them as completed.
++
++4. In the error handler within `executeSchedule()` (~line 139): If `schedule.scheduleType === 'one_time'` and execution fails, auto-disable immediately (no backoff retries — the one-time window has passed). Set `enabled = false` with the error info.
++
++5. `calculateNextRun()` needs no changes — it's simply not called for one-time schedules.
++
++**All code paths that execute a schedule must check `scheduleType` and auto-disable for one-time.** This includes: normal execution, recovery, manual run, and error handling.
++
++### Success Criteria:
++
++#### Automated Verification:
++- [x] Type check passes: `bun run tsc:check`
++- [x] Existing scheduler tests pass: `bun test src/scheduler/scheduler.test.ts`
++- [x] Existing scheduled tasks tests pass: `bun test src/tests/scheduled-tasks.test.ts`
++
++#### Manual Verification:
++- [x] Create a one-time schedule via DB insert with `nextRunAt` 15s in the future, verify it executes and auto-disables (will verify during E2E)
++
++**Implementation Note**: Pause for verification before proceeding to Phase 3.
++
++---
++
++## Phase 3: MCP Tool Updates
++
++Update `create-schedule` and `update-schedule` tools to accept one-time schedule parameters.
++
++### Files to modify:
++- `src/tools/schedules/create-schedule.ts`
++- `src/tools/schedules/update-schedule.ts`
++- `src/tools/schedules/list-schedules.ts` (add filter by scheduleType)
++
++### Steps:
++
++1. **`create-schedule.ts`**: Add new input params:
++   - `scheduleType: z.enum(['recurring', 'one_time']).default('recurring')`
++   - `delayMs: z.number().int().positive().optional()` — "run in X milliseconds from now"
++   - `runAt: z.string().datetime().optional()` — "run at this exact time"
++   - Validation:
++     - If `scheduleType = 'one_time'`: require exactly one of `delayMs` or `runAt`. Reject `cronExpression`/`intervalMs`.
++     - If `scheduleType = 'recurring'` (or omitted): existing validation (require cron or interval). Reject `delayMs`/`runAt`.
++   - Compute `nextRunAt`:
++     - From `delayMs`: `new Date(Date.now() + delayMs).toISOString()`
++     - From `runAt`: validate it's in the future, use directly
++   - Pass `scheduleType` to `createScheduledTask()`
++
++2. **`update-schedule.ts`**:
++   - Do NOT allow changing `scheduleType` after creation (prevent confusion)
++   - For one-time schedules: allow updating `runAt` (recompute `nextRunAt`) if not yet executed
++   - For one-time schedules that have already run (`enabled = false`, `lastRunAt` set): reject updates with helpful message
++
++3. **`list-schedules.ts`**:
++   - Add optional `scheduleType` filter param
++   - Add `hideCompleted` boolean param (default `true`) — when true, excludes schedules where `scheduleType = 'one_time' AND enabled = false`
++
++### Success Criteria:
++
++#### Automated Verification:
++- [x] Type check passes: `bun run tsc:check`
++- [x] Lint passes: `bun run lint:fix`
++- [x] All existing tests pass: `bun test`
++
++#### Manual Verification:
++- [x] Via MCP: create a one-time schedule with `delayMs: 60000` — verify it shows `nextRunAt` ~1 min in future
++- [x] Via MCP: create a one-time schedule with `runAt` in the past — verify rejection
++- [x] Via MCP: list schedules filtered by `scheduleType: 'one_time'`
++- [x] Via MCP: verify creating a recurring schedule still works as before
++
++**Implementation Note**: Pause for verification before proceeding to Phase 4.
++
++---
++
++## Phase 4: HTTP API Updates
++
++Update the HTTP API to support one-time schedule creation and filtering.
++
++### Files to modify:
++- `src/http/schedules.ts`
++
++### Steps:
++
++1. **POST /api/schedules**: Accept `scheduleType`, `delayMs`, `runAt` in body. Apply same validation as MCP tool.
++2. **PUT /api/schedules/:id**: Same restrictions as MCP update tool (no type change, etc.)
++3. **GET /api/schedules** (if list endpoint exists): Support `?scheduleType=one_time` and `?hideCompleted=false` query filters. Default behavior hides executed one-time schedules.
++
++### Success Criteria:
++
++#### Automated Verification:
++- [x] Type check passes: `bun run tsc:check`
++- [x] Lint passes: `bun run lint:fix`
++- [x] HTTP integration tests pass: `bun test src/tests/http-api-integration.test.ts`
++
++#### Manual Verification:
++- [x] `curl -X POST /api/schedules` with one-time payload — returns 201 with schedule
++- [x] `curl -X POST /api/schedules` with invalid combo (one_time + cronExpression) — returns 400
++
++**Implementation Note**: Pause for verification before proceeding to Phase 5.
++
++---
++
++## Phase 5: UI Updates
++
++Update the dashboard to display and distinguish one-time schedules.
++
++### Files to modify:
++- `new-ui/src/api/types.ts` — add `scheduleType` to `ScheduledTask` interface
++- `new-ui/src/pages/schedules/page.tsx` — show schedule type in list, add filter
++- `new-ui/src/pages/schedules/[id]/page.tsx` — show schedule type in detail view
++
++### Steps:
++
++1. Add `scheduleType?: 'recurring' | 'one_time'` to the `ScheduledTask` interface in `new-ui/src/api/types.ts`
++2. In the schedules list page, add a badge/indicator for one-time vs recurring
++3. In the schedule detail page, show the type and appropriate timing info (for one-time: "Runs at X" or "Ran at X"; for recurring: existing cron/interval display)
++4. Add a "Show completed one-time" toggle (default off) to reveal executed one-time schedules
++5. Optionally add a filter chip to toggle between all/recurring/one-time
++
++### Success Criteria:
++
++#### Automated Verification:
++- [x] UI type check passes: `cd new-ui && pnpm exec tsc --noEmit`
++- [x] UI lint passes: `cd new-ui && pnpm lint`
++
++#### Manual Verification:
++- [x] One-time schedules show a distinct badge in the list
++- [x] Completed one-time schedules show "Executed at X" instead of "Next run: disabled"
++
++**Implementation Note**: Pause for verification before proceeding to Phase 6.
++
++---
++
++## Phase 6: Tests
++
++Add unit tests for the new one-time schedule behavior.
++
++### Files to modify:
++- `src/tests/scheduled-tasks.test.ts` — or new test file `src/tests/one-time-schedules.test.ts`
++- `src/scheduler/scheduler.test.ts`
++
++### Tests to add:
++
++1. **Create one-time schedule with delayMs** — verify `nextRunAt` is computed correctly, `scheduleType` is `'one_time'`
++2. **Create one-time schedule with runAt** — verify `nextRunAt` matches `runAt`
++3. **Reject one-time with cron** — verify error when providing both `scheduleType: 'one_time'` and `cronExpression`
++4. **Reject recurring with delayMs** — verify error when providing `delayMs` without `scheduleType: 'one_time'`
++5. **Execute one-time schedule** — verify task is created, schedule is auto-disabled, `nextRunAt` is cleared
++6. **One-time recovery** — verify missed one-time schedule fires once and auto-disables
++7. **Reject runAt in the past** — verify appropriate error
++
++### Success Criteria:
++
++#### Automated Verification:
++- [x] All tests pass: `bun test`
++- [x] Type check passes: `bun run tsc:check`
++
++#### Manual Verification:
++- [x] Review test coverage is adequate
++
++**Implementation Note**: Pause for verification before final review.
++
++---
++
++## Manual E2E Verification
++
++After all phases are complete, verify end-to-end:
++
++```bash
++# 1. Start fresh
++rm agent-swarm-db.sqlite
++bun run start:http
++
++# 2. Create a one-time schedule (runs in 30 seconds)
++curl -X POST http://localhost:3013/api/schedules \
++  -H "Authorization: Bearer 123123" \
++  -H "Content-Type: application/json" \
++  -d '{
++    "name": "test-one-time",
++    "taskTemplate": "Say hello - this is a one-time test",
++    "scheduleType": "one_time",
++    "delayMs": 30000
++  }'
++
++# 2b. Create a one-time schedule with runAt (1 minute from now)
++RUNAT=$(date -u -v+1M +"%Y-%m-%dT%H:%M:%SZ")
++curl -X POST http://localhost:3013/api/schedules \
++  -H "Authorization: Bearer 123123" \
++  -H "Content-Type: application/json" \
++  -d "{
++    \"name\": \"test-one-time-runat\",
++    \"taskTemplate\": \"Say hello - runAt test\",
++    \"scheduleType\": \"one_time\",
++    \"runAt\": \"$RUNAT\"
++  }"
++
++# 3. Verify both appear in schedule list
++curl -H "Authorization: Bearer 123123" http://localhost:3013/api/schedules
++
++# 4. Wait 30s-60s, then verify:
++#    - A task was created (check /api/tasks)
++#    - The schedule is now disabled (check /api/schedules/<id>)
++curl -H "Authorization: Bearer 123123" http://localhost:3013/api/tasks
++curl -H "Authorization: Bearer 123123" http://localhost:3013/api/schedules/<id>
++
++# 5. Create a recurring schedule (verify no regression)
++curl -X POST http://localhost:3013/api/schedules \
++  -H "Authorization: Bearer 123123" \
++  -H "Content-Type: application/json" \
++  -d '{
++    "name": "test-recurring",
++    "taskTemplate": "Recurring test",
++    "cronExpression": "*/1 * * * *"
++  }'
++
++# 6. Verify the UI shows both schedules with correct type badges
++# Open http://localhost:5274/schedules
++```
++
++## Risk Assessment
++
++- **Low risk**: Adding a column with a default value is backward-compatible
++- **Medium risk**: Table recreation in migration — must be tested with both fresh and existing DBs
++- **Low risk**: Scheduler changes are isolated to the one-time code path; recurring behavior is unchanged
++- **Low risk**: UI changes are additive (new badge, optional filter)

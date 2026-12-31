@@ -5,6 +5,15 @@
   "test_cmd": "bun test --reporter=junit --reporter-outfile=/tmp/junit-out.xml src/scheduler/scheduler.test.ts src/tests/scheduled-tasks.test.ts; echo '--- JUNIT XML ---'; cat /tmp/junit-out.xml 2>/dev/null || true",
   "repo_dir": "/workspace/agent-swarm",
   "FAIL_TO_PASS": [
+    "One-Time Schedules &gt; Scheduled Tasks Integration::create one-time schedule with delayMs computes nextRunAt",
+    "One-Time Schedules &gt; Scheduled Tasks Integration::create one-time schedule with runAt stores nextRunAt",
+    "One-Time Schedules &gt; Scheduled Tasks Integration::executing one-time schedule auto-disables it",
+    "One-Time Schedules &gt; Scheduled Tasks Integration::existing recurring schedules default to scheduleType recurring",
+    "One-Time Schedules &gt; Scheduled Tasks Integration::filter by scheduleType works",
+    "One-Time Schedules &gt; Scheduled Tasks Integration::one-time schedule does not require cronExpression or intervalMs",
+    "One-Time Schedules &gt; Scheduled Tasks Integration::one-time schedules hidden by default in list"
+  ],
+  "PASS_TO_PASS": [
     "calculateNextRun::calculates next run with cron expression",
     "calculateNextRun::calculates next run with interval",
     "calculateNextRun::calculates next run with timezone",
@@ -14,7 +23,6 @@
     "runScheduleNow (Manual Trigger) &gt; Scheduled Tasks Integration::should create a task when schedule is run manually",
     "runScheduleNow (Manual Trigger) &gt; Scheduled Tasks Integration::should update lastRunAt but NOT nextRunAt on manual run"
   ],
-  "PASS_TO_PASS": [],
   "source_files": [
     "new-ui/src/api/types.ts",
     "new-ui/src/pages/schedules/[id]/page.tsx",
@@ -38,5 +46,6 @@
   ],
   "commit_sha": "58f2aa27d5e35752ef405084a4db633749fce23b",
   "commit_message_first_line": "feat: one-time scheduled tasks (v1.36.0)",
-  "agent_percentage": 99.89754098360656
+  "agent_percentage": 99.89754098360656,
+  "_candidate_note": "Candidate correction (branch audit/4a881b-candidate). FAIL_TO_PASS = the 7 one-time feature tests from the reference commit; PASS_TO_PASS = the 8 pre-existing regression tests that were previously in FAIL_TO_PASS. Identifiers are exactly the keys the official parser emits for Bun JUnit output (verified by audit/4a881b/tests/test_candidate_config.py)."
 }
