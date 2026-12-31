@@ -2,7 +2,7 @@
   "task_name": "agent-swarm-task-4a881b",
   "language": "ts_bun",
   "log_parser": "parse_combined_test_reports",
-  "test_cmd": "bun test --reporter=junit --reporter-outfile=/tmp/junit-out.xml src/scheduler/scheduler.test.ts src/tests/scheduled-tasks.test.ts; echo '--- JUNIT XML ---'; cat /tmp/junit-out.xml 2>/dev/null || true",
+  "test_cmd": "bun test --reporter=junit --reporter-outfile=/tmp/junit-out.xml src/scheduler/scheduler.test.ts src/tests/scheduled-tasks.test.ts /tests/spec_one_time_schedules.test.ts; echo '--- JUNIT XML ---'; cat /tmp/junit-out.xml 2>/dev/null || true",
   "repo_dir": "/workspace/agent-swarm",
   "FAIL_TO_PASS": [
     "One-Time Schedules &gt; Scheduled Tasks Integration::create one-time schedule with delayMs computes nextRunAt",
@@ -11,7 +11,27 @@
     "One-Time Schedules &gt; Scheduled Tasks Integration::existing recurring schedules default to scheduleType recurring",
     "One-Time Schedules &gt; Scheduled Tasks Integration::filter by scheduleType works",
     "One-Time Schedules &gt; Scheduled Tasks Integration::one-time schedule does not require cronExpression or intervalMs",
-    "One-Time Schedules &gt; Scheduled Tasks Integration::one-time schedules hidden by default in list"
+    "One-Time Schedules &gt; Scheduled Tasks Integration::one-time schedules hidden by default in list",
+    "Spec one-time: HTTP API::[feature] POST creates a one-time schedule from delayMs and returns 201",
+    "Spec one-time: HTTP API::[feature] POST rejects one_time combined with cronExpression with 400",
+    "Spec one-time: MCP create-schedule::[feature] create-schedule rejects delayMs for a recurring schedule",
+    "Spec one-time: MCP create-schedule::[feature] create-schedule rejects one_time combined with cronExpression",
+    "Spec one-time: MCP create-schedule::[feature] create-schedule with scheduleType one_time and a future runAt stores nextRunAt equal to runAt",
+    "Spec one-time: MCP create-schedule::[feature] create-schedule with scheduleType one_time and delayMs computes nextRunAt about delayMs ahead",
+    "Spec one-time: MCP list-schedules::[feature] list-schedules hides executed one-time schedules by default",
+    "Spec one-time: MCP list-schedules::[feature] list-schedules with hideCompleted=false shows executed one-time schedules",
+    "Spec one-time: MCP list-schedules::[feature] list-schedules with scheduleType=one_time returns only one-time schedules",
+    "Spec one-time: MCP update-schedule::[feature] update-schedule does not change scheduleType of an existing one-time schedule",
+    "Spec one-time: MCP update-schedule::[feature] update-schedule rejects changes to a one-time schedule that has already executed",
+    "Spec one-time: scheduler execution::[feature] a manual run of a one-time schedule marks it completed",
+    "Spec one-time: scheduler execution::[feature] a missed one-time schedule fires once on recovery and auto-disables",
+    "Spec one-time: scheduler execution::[feature] a one-time schedule whose execution fails is disabled on the first failure, without backoff",
+    "Spec one-time: scheduler execution::[feature] an auto-disabled one-time schedule does not run again",
+    "Spec one-time: scheduler execution::[feature] executing a due one-time schedule creates one task and auto-disables it",
+    "Spec one-time: schema::[feature] a one-time schedule needs no cronExpression or intervalMs",
+    "Spec one-time: schema::[feature] a schedule created without scheduleType is 'recurring'",
+    "Spec one-time: schema::[feature] an unknown scheduleType value is rejected",
+    "Spec one-time: schema::[feature] scheduled_tasks has scheduleType NOT NULL defaulting to 'recurring'"
   ],
   "PASS_TO_PASS": [
     "calculateNextRun::calculates next run with cron expression",
@@ -21,7 +41,13 @@
     "Scheduled Task CRUD Operations &gt; Scheduled Tasks Integration::should create a scheduled task with interval",
     "Scheduled Task CRUD Operations &gt; Scheduled Tasks Integration::should list scheduled tasks with filters",
     "runScheduleNow (Manual Trigger) &gt; Scheduled Tasks Integration::should create a task when schedule is run manually",
-    "runScheduleNow (Manual Trigger) &gt; Scheduled Tasks Integration::should update lastRunAt but NOT nextRunAt on manual run"
+    "runScheduleNow (Manual Trigger) &gt; Scheduled Tasks Integration::should update lastRunAt but NOT nextRunAt on manual run",
+    "Spec one-time: MCP create-schedule::[control] create-schedule still creates a recurring schedule with cronExpression",
+    "Spec one-time: MCP create-schedule::[rejection] create-schedule rejects a one_time schedule that gives both delayMs and runAt",
+    "Spec one-time: MCP create-schedule::[rejection] create-schedule rejects a one_time schedule that gives neither delayMs nor runAt",
+    "Spec one-time: MCP create-schedule::[rejection] create-schedule rejects one_time with a runAt in the past",
+    "Spec one-time: scheduler execution::[control] a due recurring schedule is still rescheduled after execution",
+    "Spec one-time: schema::[control] a recurring schedule still requires cronExpression or intervalMs"
   ],
   "source_files": [
     "new-ui/src/api/types.ts",
